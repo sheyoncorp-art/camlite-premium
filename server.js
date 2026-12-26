@@ -12,6 +12,7 @@ const express = require('express');
 const Database = require('better-sqlite3');
 const crypto = require('crypto');
 const path = require('path');
+const fs = require('fs');
 
 const CFG = {
   PORT:        process.env.PORT        || 8000,
@@ -120,7 +121,36 @@ async function wvpPlay(deviceId, channelId){
   if(!src) throw new Error('no flv url in play response: '+JSON.stringify(d).slice(0,220));
   const u = new URL(src, 'http://x');          // src is a full ws://..:80/rtp/<id>.flv URL
   const flvPath = u.pathname + (u.search||'');  // -> /rtp/<id>.flv
-  return { wss:`wss://${CFG.PUBLIC_HOST}/live${flvPath}`, app:d.app, stream:d.streamId, ready };
+  const width = ((d.tracks||[]).find(t=>t.codec_type===0)||{}).width || 0;
+  return { wss:`wss://${CFG.PUBLIC_HOST}/live${flvPath}`, app:d.app, stream:d.streamId, ready, width };
+}
+
+/* ---- HD (main stream) on request ----
+   The camlite-hd helper asks the NVR for the main stream for every channel
+   listed in hd-channels.json. One camera has one quality at a time. */
+const HD_FILE=path.join(__dirname,'hd-channels.json'), HD_READY=path.join(__dirname,'hd.ready');
+const hdReady=()=>{ try{ return Date.now()-fs.statSync(HD_READY).mtimeMs < 60000; }catch(e){ return false; } };
+let hdOn; try{ hdOn=new Set(JSON.parse(fs.readFileSync(HD_FILE,'utf8'))); }catch(e){ hdOn=new Set(); }
+const queues=new Map();   // one quality change at a time per camera
+function play(deviceId, channelId, wantHd){
+  const job=async()=>{
+    const ready=hdReady(), hd=wantHd && ready;
+    const restart=async()=>{
+      await wvpGet(`/api/play/stop/${deviceId}/${channelId}`).catch(()=>{});
+      await new Promise(r=>setTimeout(r,2500));
+    };
+    if(hd!==hdOn.has(channelId)){
+      hd ? hdOn.add(channelId) : hdOn.delete(channelId);
+      fs.writeFileSync(HD_FILE, JSON.stringify([...hdOn]));
+      await restart();
+    }
+    let r=await wvpPlay(deviceId, channelId);
+    if(ready && r.width && (r.width>=1000)!==hd){ await restart(); r=await wvpPlay(deviceId, channelId); }
+    return r;
+  };
+  const next=(queues.get(channelId)||Promise.resolve()).catch(()=>{}).then(job);
+  queues.set(channelId,next);
+  return next;
 }
 
 /* ---------------- app ---------------- */
@@ -266,14 +296,14 @@ app.get('/api/_live',(req,res)=>{
 
 app.post('/api/stream/start',auth,async(req,res)=>{
   try{
-    const {site,cam}=req.body||{};
+    const {site,cam,quality}=req.body||{};
     const s=db.prepare('SELECT * FROM sites WHERE id=? AND customer_id=?').get(site,req.user.cid);
     if(!s) return res.status(404).json({error:'site not found'});
     if(!db.prepare('SELECT 1 FROM cams WHERE site_id=? AND idx=?').get(s.id,Number(cam))) return res.status(404).json({error:'camera not found'});
     const channelId = CFG.DOMAIN+CFG.CHAN_TYPE+String(cam).padStart(7,'0'); // matches provisioning scheme
-    const r = await wvpPlay(s.nvr_id, channelId);
+    const r = await play(s.nvr_id, channelId, quality==='hd');
     const url=new URL(r.wss), e=Date.now()+120000; url.searchParams.set('e',e); url.searchParams.set('s',liveSig(url.pathname,e));
-    res.json({url:url.href, type:'flv'});
+    res.json({url:url.href, type:'flv', quality:r.width>=1000?'hd':'sd'});
   }catch(e){ console.error('stream',e.message||e); res.status(502).json({error:'Camera is not reachable right now'}); }
 });
 

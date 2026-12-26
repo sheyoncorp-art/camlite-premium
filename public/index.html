@@ -130,21 +130,25 @@ function logout(){ keep.set(null); TOKEN=null; stopAll(); closeSites(); $('#sing
 
 /* account sheet */
 function openSites(){
-  const hevc=!!(window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"'));
+  const hevc=canHevc();
   $('#sheet').innerHTML=`<div class="row"><span>Devices</span><span>${DATA.length}</span></div>
     <div class="row"><span>Installed by</span><span>SHEYON CORP</span></div>
     <div class="row"><span>This phone can play H.265 HD</span><span>${hevc?'Yes':'No'}</span></div>
     <a class="primary" href="tel:9600602332">Call SHEYON CORP</a>
     <button class="ib" style="height:40px;background:#232933" onclick="logout()">Log out</button>
-    <div class="muted">Camlite Premium · v1.2</div>`;
+    <div class="muted">Camlite Premium · v1.3</div>`;
   $('#sites').classList.remove('hide');
 }
 function closeSites(){ $('#sites').classList.add('hide'); }
 
 /* live view */
 const cams=()=>DATA[S].cams;
+let hd=false;   // HD applies to the single-camera view only
+function canHevc(){ return !!(window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"')); }
+function markQuality(){ $('#sdBtn').classList.toggle('on',!hd); $('#hdBtn').classList.toggle('on',hd); $('#hdBtn').classList.toggle('dim',!canHevc()); }
+function noHd(msg){ hd=false; toast(msg); render(); }
 function openDevice(i){
-  S=i; layout=back=16; page=0; sel=0; playing=true;
+  S=i; layout=back=16; page=0; sel=0; playing=true; hd=false;
   $('#devName').textContent=DATA[S].name; $('#single').classList.remove('hide'); render();
 }
 function closeSingle(){
@@ -153,7 +157,7 @@ function closeSingle(){
   if(layout===1 && back!==1){ setLayout(back); return; }
   stopAll(); el.classList.add('hide');
 }
-function setLayout(n){ if(n===1 && layout!==1) back=layout; else if(n!==1) back=n; layout=n; page=Math.floor(sel/n); render(); }
+function setLayout(n){ if(n!==1) hd=false; if(n===1 && layout!==1) back=layout; else if(n!==1) back=n; layout=n; page=Math.floor(sel/n); render(); }
 function turnPage(d){ const pages=Math.ceil(cams().length/layout); page=(page+d+pages)%pages; sel=page*layout; render(); }
 function select(i){ sel=i; mark(); }
 function openOne(i){ sel=i; setLayout(1); }
@@ -184,6 +188,7 @@ function render(){
   document.querySelectorAll('#layouts button').forEach(b=>b.classList.toggle('on',+b.dataset.n===layout));
   $('#pager').classList.toggle('hide',pages<2); $('#pageNo').textContent=(page+1)+' / '+pages;
   $('#playBtn').textContent=playing?'Stop':'Play';
+  markQuality();
   $('#chips').innerHTML=list.map((c,i)=>`<button onclick="openOne(${i})">${esc(c.name)}</button>`).join('');
   mark();
 }
@@ -194,11 +199,14 @@ async function start(t,g){
   const fail=()=>{
     if(dead()) return; stopTile(t);
     if(t.tries<4){ t.tries++; status(t,'Connecting…'); t.timer=setTimeout(start,2500,t,g); }
+    else if(hd && layout===1) noHd('HD did not play. Showing SD.');
     else { t.failed=true; status(t,'No video · tap to retry'); }
   };
   if(!(window.mpegts && mpegts.isSupported())){ status(t,'This phone can’t play'); return; }
-  let r; try{ r=await api('POST','/stream/start',{site:DATA[S].id,cam:t.cam.idx,quality:'sd'}); }catch(e){ return fail(); }
+  const want=hd && layout===1?'hd':'sd';
+  let r; try{ r=await api('POST','/stream/start',{site:DATA[S].id,cam:t.cam.idx,quality:want}); }catch(e){ return fail(); }
   if(dead()) return; if(!r||!r.url) return fail();
+  if(want==='hd' && r.quality!=='hd') return noHd('HD is not available right now. Showing SD.');
   const v=t.el.querySelector('video');
   const p=t.player=mpegts.createPlayer({type:'flv',isLive:true,hasAudio:false,url:r.url},
     {enableWorker:false,enableStashBuffer:false,stashInitialSize:128,liveBufferLatencyChasing:true,autoCleanupSourceBuffer:true});
@@ -208,7 +216,13 @@ async function start(t,g){
   p.attachMediaElement(v); p.load(); Promise.resolve(p.play()).catch(()=>{});
 }
 function togglePlay(){ playing=!playing; render(); }
-function quality(q){ if(q==='hd') toast('HD is not set up for this device yet. Showing SD.'); }
+function quality(q){
+  const want=q==='hd';
+  if(want && !canHevc()){ toast('This phone cannot play H.265 HD'); return; }
+  if(want===hd) return;
+  hd=want; playing=true;
+  if(hd && layout!==1) setLayout(1); else render();
+}
 function snap(){
   const t=tiles.find(t=>t.i===sel), v=t&&t.el.querySelector('video');
   if(!v||!v.videoWidth){ toast('Tap a playing camera first'); return; }
