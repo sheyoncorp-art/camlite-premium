@@ -64,9 +64,44 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #sites{position:fixed;inset:0;background:#0009;z-index:40;display:flex;align-items:flex-end}
 #sheet{background:var(--card);width:100%;border-radius:16px 16px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}.row span:first-child{color:var(--mut)}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#232a36;padding:9px 14px;border-radius:9px;font-size:13px;z-index:60;width:max-content;max-width:90%;text-align:center}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#232a36;padding:9px 14px;border-radius:9px;font-size:13px;z-index:60;width:max-content;max-width:90%;text-align:center}
 #upd{position:fixed;inset:0;z-index:80;background:#000c;display:flex;align-items:center;justify-content:center;padding:28px}
 #upd>div{background:var(--card);border-radius:14px;padding:20px;text-align:center;width:100%;max-width:300px}#upd .primary{width:100%}
+/* v1.4 look */
+:root{--bg:#1b1b1d;--card:#2a2a2c;--line:#3a3a3d;--acc:#3a7be0}
+.top{padding:calc(14px + env(safe-area-inset-top)) 16px 14px;gap:12px}
+.top b{font-size:20px}.brandh span{color:#4d8dee}
+#devlist{padding:0 12px 100px;max-height:calc(100dvh - 60px)}
+.card{background:var(--card);border-radius:16px;padding:12px 10px 8px;margin-bottom:12px}
+.chead{display:flex;align-items:center;justify-content:space-between;padding:0 6px 10px;font-size:17px}
+.chead button{width:40px;height:34px;color:#4d8dee;font-size:18px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.th{border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:left;min-width:0}
+.th .pic{aspect-ratio:4/3;background:#000 center/cover no-repeat;display:flex;align-items:center;justify-content:center;color:#777;font-size:11px}
+.th .cap{display:block;padding:8px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{display:block;width:100%;padding:12px 0 6px;color:#bbb;font-size:14px}
+.nav{position:fixed;left:18px;right:18px;bottom:calc(14px + env(safe-area-inset-bottom));height:66px;border-radius:33px;background:#242427f5;border:1px solid var(--line);display:flex;padding:4px;gap:4px}
+.nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:30px;font-size:12px}
+.nav button.on{background:#4a4a4e;color:#4d8dee}
+.rnd{width:42px;height:42px;border-radius:21px;border:1px solid #555;display:flex;align-items:center;justify-content:center;flex:none}
+#stage{position:relative}
+.badge{position:absolute;top:8px;background:#000a;border-radius:14px;padding:3px 10px;font-size:12px;pointer-events:none}
+.badge:empty{display:none}#pg{left:8px}#rate{right:8px}
+.tile .nm{background:none;font-size:11px;padding:2px 6px;text-shadow:0 0 3px #000,0 0 3px #000}
+#bar{display:flex;justify-content:space-around;align-items:center;background:var(--card);border-radius:0 0 18px 18px;padding:12px 0}
+#bar button{width:52px;height:44px;display:flex;align-items:center;justify-content:center}
+#qBtn em{font-style:normal;font-weight:800;font-size:13px;background:#fff;color:#222;border-radius:6px;padding:0 6px;line-height:22px}
+#qBtn.hdon em{background:var(--acc);color:#fff}#qBtn.dim em{background:#666}
+#lay{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:10px 16px 0}
+#lay button{height:36px;border-radius:9px;background:var(--card);font-weight:600;font-size:13px}
+#lay button.on{background:var(--acc);color:#fff}
+#chips{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 12px;padding:18px 16px}
+#chips button{height:auto;background:none;border:0;padding:0;text-align:center;color:#c9c9cc;font-size:12px}
+#chips button b{display:flex;height:64px;border-radius:10px;background:#3b3b3d;border:1px solid #606064;align-items:center;justify-content:center;margin-bottom:6px;color:#fff;font-size:15px}
+#chips button span{display:block;overflow:hidden;text-overflow:ellipsis}
+#chips button.on b{border:2px solid var(--acc)}
+#single.full>#bar,#single.full>#lay,#single.full .badge{display:none}
+@media (orientation:landscape) and (max-height:560px){ #single>#bar,#single>#lay,#single .badge{display:none} }
 </style>
 </head>
 <body>
@@ -78,25 +113,22 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   <div class="muted">Powered by SHEYON CORP · Tiruppur</div>
 </div>
 <div id="main" class="hide">
-  <div class="top"><b>Devices</b><button class="ib" onclick="openSites()">Account</button></div>
+  <div class="top"><b class="brandh">Camlite <span>Premium</span></b></div>
   <div id="devlist"></div>
+  <div class="nav"><button class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button><button onclick="openSites()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg><span>Me</span></button></div>
 </div>
 <div id="single" class="hide">
   <button id="exit" aria-label="Close" onclick="closeSingle()">✕</button>
-  <div class="top"><button class="ib" aria-label="Back" onclick="closeSingle()">‹</button><b id="devName"></b><button class="ib" id="playBtn" onclick="togglePlay()">Stop</button></div>
-  <div id="stage"><div id="grid"></div></div>
-  <div id="info"><span id="selName"></span><span id="selInfo"></span></div>
-  <div class="tools" style="grid-template-columns:repeat(4,1fr)" id="layouts">
-    <button data-n="1" onclick="setLayout(1)">1</button><button data-n="4" onclick="setLayout(4)">2×2</button>
-    <button data-n="9" onclick="setLayout(9)">3×3</button><button data-n="16" onclick="setLayout(16)">4×4</button>
+  <div class="top"><button class="rnd" aria-label="Back" onclick="closeSingle()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="devName"></b></div>
+  <div id="stage"><div id="grid"></div><span class="badge" id="pg"></span><span class="badge" id="rate"></span></div>
+  <div id="bar">
+    <button aria-label="Snapshot" onclick="snap()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button id="qBtn" aria-label="SD or HD" onclick="quality(hd?'sd':'hd')"><em>SD</em></button>
+    <button aria-label="Layout" onclick="$('#lay').classList.toggle('hide')"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M12 4v16M4 12h16"/></svg></button>
+    <button aria-label="Full screen" onclick="fullScreen()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="playBtn" aria-label="Stop" onclick="togglePlay()"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
   </div>
-  <div class="tools" style="grid-template-columns:1fr 1fr 2fr 2fr">
-    <button id="sdBtn" class="on" onclick="quality('sd')">SD</button><button id="hdBtn" class="dim" onclick="quality('hd')">HD</button>
-    <button onclick="snap()">Snapshot</button><button onclick="fullScreen()">Full screen</button>
-  </div>
-  <div class="tools hide" style="grid-template-columns:1fr 1fr 1fr" id="pager">
-    <button onclick="turnPage(-1)">‹ Previous</button><button id="pageNo" disabled></button><button onclick="turnPage(1)">Next ›</button>
-  </div>
+  <div id="lay" class="hide"><button data-n="1" onclick="setLayout(1)">1</button><button data-n="4" onclick="setLayout(4)">2×2</button><button data-n="9" onclick="setLayout(9)">3×3</button><button data-n="16" onclick="setLayout(16)">4×4</button></div>
   <div id="chips"></div>
 </div>
 <div id="sites" class="hide" onclick="if(event.target===this)closeSites()"><div id="sheet"></div></div>
@@ -118,15 +150,31 @@ function toast(m){ let e=$('.toast'); if(e)e.remove(); e=document.createElement(
 async function enter(){
   DATA=await api('GET','/sites'); if(!DATA.length) throw new Error('No devices on this account');
   $('#lp').value=''; $('#login').classList.add('hide'); $('#main').classList.remove('hide');
-  $('#devlist').innerHTML=DATA.map((s,i)=>`<button class="dev" onclick="openDevice(${i})"><i></i><span><b>${esc(s.name)}</b><small>${s.cams.length} cameras</small></span>›</button>`).join('');
+  renderHome();
 }
+/* camera pictures on Home: the last frame seen on this phone */
+const thKey=(site,idx)=>'cl_th_'+site+'_'+idx, shown={};
+function renderHome(){
+  $('#devlist').innerHTML=DATA.map((s,i)=>{
+    const list=shown[i]?s.cams:s.cams.slice(0,4);
+    return `<div class="card"><div class="chead"><span>${esc(s.name)}</span><button aria-label="Play" onclick="openDevice(${i})">▶</button></div><div class="g2">`
+      +list.map((c,k)=>`<button class="th" onclick="openDevice(${i},${k})"><div class="pic" data-k="${thKey(s.id,c.idx)}">No picture yet</div><span class="cap">${esc(c.name)}</span></button>`).join('')
+      +'</div>'+(s.cams.length>4?`<button class="more" onclick="shown[${i}]=!shown[${i}];renderHome()">${shown[i]?'Show less ⌃':'Show more ⌄'}</button>`:'')+'</div>';
+  }).join('');
+  document.querySelectorAll('.th .pic').forEach(p=>{ let u=null; try{ u=localStorage.getItem(p.dataset.k); }catch(e){} if(u&&u.startsWith('data:image/jpeg;base64,')){ p.style.backgroundImage=`url("${u}")`; p.textContent=''; } });
+}
+function keepPicture(t){
+  const v=t.el.querySelector('video'); if(!v||!v.videoWidth||!TOKEN) return;
+  try{ const c=document.createElement('canvas'); c.width=320; c.height=240; c.getContext('2d').drawImage(v,0,0,320,240); localStorage.setItem(thKey(DATA[S].id,t.cam.idx),c.toDataURL('image/jpeg',0.6)); }catch(e){}
+}
+function dropPictures(){ try{ Object.keys(localStorage).filter(k=>k.startsWith('cl_th_')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 async function doLogin(){
   const b=$('#lbtn'); b.textContent='Logging in…';
   try{ const j=await api('POST','/login',{user:$('#lu').value.trim(),pass:$('#lp').value}); TOKEN=j.token; keep.set(TOKEN); await enter(); }
   catch(e){ toast(e.message||'Login failed'); }
   b.textContent='Log in';
 }
-function logout(){ keep.set(null); TOKEN=null; stopAll(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
+function logout(){ keep.set(null); TOKEN=null; stopAll(); dropPictures(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
 
 /* account sheet */
 function openSites(){
@@ -136,41 +184,45 @@ function openSites(){
     <div class="row"><span>This phone can play H.265 HD</span><span>${hevc?'Yes':'No'}</span></div>
     <a class="primary" href="tel:9600602332">Call SHEYON CORP</a>
     <button class="ib" style="height:40px;background:#232933" onclick="logout()">Log out</button>
-    <div class="muted">Camlite Premium · v1.3</div>`;
+    <div class="muted">Camlite Premium · v1.4</div>`;
   $('#sites').classList.remove('hide');
 }
 function closeSites(){ $('#sites').classList.add('hide'); }
 
 /* live view */
 const cams=()=>DATA[S].cams;
+const STOP='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>', PLAY='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5l12 7-12 7z"/></svg>';
 let hd=false;   // HD applies to the single-camera view only
 function canHevc(){ return !!(window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"')); }
-function markQuality(){ $('#sdBtn').classList.toggle('on',!hd); $('#hdBtn').classList.toggle('on',hd); $('#hdBtn').classList.toggle('dim',!canHevc()); }
+function markQuality(){ const b=$('#qBtn'); b.querySelector('em').textContent=hd?'HD':'SD'; b.classList.toggle('hdon',hd); b.classList.toggle('dim',!canHevc()); }
 function noHd(msg){ hd=false; toast(msg); render(); }
-function openDevice(i){
-  S=i; layout=back=16; page=0; sel=0; playing=true; hd=false;
+function openDevice(i,k){
+  const one=k!==undefined;
+  S=i; layout=one?1:4; back=4; sel=one?k:0; page=one?k:0; playing=true; hd=false; $('#lay').classList.add('hide');
   $('#devName').textContent=DATA[S].name; $('#single').classList.remove('hide'); render();
 }
 function closeSingle(){
   const el=$('#single'); if(el.classList.contains('hide')) return;
   if(el.classList.contains('full')){ el.classList.remove('full','turn'); return; }
   if(layout===1 && back!==1){ setLayout(back); return; }
-  stopAll(); el.classList.add('hide');
+  stopAll(); el.classList.add('hide'); renderHome();
 }
-function setLayout(n){ if(n!==1) hd=false; if(n===1 && layout!==1) back=layout; else if(n!==1) back=n; layout=n; page=Math.floor(sel/n); render(); }
+function setLayout(n){ $('#lay').classList.add('hide'); if(n!==1) hd=false; if(n===1 && layout!==1) back=layout; else if(n!==1) back=n; layout=n; page=Math.floor(sel/n); render(); }
 function turnPage(d){ const pages=Math.ceil(cams().length/layout); page=(page+d+pages)%pages; sel=page*layout; render(); }
 function select(i){ sel=i; mark(); }
 function openOne(i){ sel=i; setLayout(1); }
 function mark(){
   tiles.forEach(t=>t.el.classList.toggle('sel',t.i===sel));
   document.querySelectorAll('#chips button').forEach((b,i)=>b.classList.toggle('on',i===sel));
-  $('#selName').textContent=cams()[sel]?cams()[sel].name:''; info();
+  info();
 }
 function info(){
   const t=tiles.find(t=>t.i===sel), v=t&&t.el.querySelector('video');
-  $('#selInfo').textContent=v&&v.videoWidth?v.videoWidth+'×'+v.videoHeight+(t.kbs?' · '+t.kbs+' KB/s':''):'';
+  const pages=Math.ceil(cams().length/layout);
+  $('#pg').textContent=pages>1?(page+1)+'/'+pages:'';
+  $('#rate').textContent=v&&v.videoWidth?(layout===1?v.videoWidth+'×'+v.videoHeight+' · ':'')+(t.kbs||0)+' KB/s':'';
 }
-function stopTile(t){ clearTimeout(t.timer); if(t.player){ try{t.player.destroy()}catch(e){} t.player=null; } }
+function stopTile(t){ clearTimeout(t.timer); if(t.player){ keepPicture(t); try{t.player.destroy()}catch(e){} t.player=null; } }
 function stopAll(){ gen++; tiles.forEach(stopTile); tiles=[]; }
 function render(){
   stopAll();
@@ -185,11 +237,10 @@ function render(){
     el.onclick=()=>{ if(t.failed){ t.tries=0; start(t,gen); } if(layout>1 && sel===i) openOne(i); else select(i); };
     if(playing) t.timer=setTimeout(start,(tiles.length-1)*150,t,gen); else status(t,'Stopped');
   }
-  document.querySelectorAll('#layouts button').forEach(b=>b.classList.toggle('on',+b.dataset.n===layout));
-  $('#pager').classList.toggle('hide',pages<2); $('#pageNo').textContent=(page+1)+' / '+pages;
-  $('#playBtn').textContent=playing?'Stop':'Play';
+  document.querySelectorAll('#lay button').forEach(b=>b.classList.toggle('on',+b.dataset.n===layout));
+  $('#playBtn').innerHTML=playing?STOP:PLAY; $('#playBtn').setAttribute('aria-label',playing?'Stop':'Play');
   markQuality();
-  $('#chips').innerHTML=list.map((c,i)=>`<button onclick="openOne(${i})">${esc(c.name)}</button>`).join('');
+  $('#chips').innerHTML=list.map((c,i)=>`<button onclick="openOne(${i})"><b>${c.idx}</b><span>${esc(c.name)}</span></button>`).join('');
   mark();
 }
 function status(t,m){ const s=t.el.querySelector('.st'); if(s) s.textContent=m; }
@@ -210,7 +261,7 @@ async function start(t,g){
   const v=t.el.querySelector('video');
   const p=t.player=mpegts.createPlayer({type:'flv',isLive:true,hasAudio:false,url:r.url},
     {enableWorker:false,enableStashBuffer:false,stashInitialSize:128,liveBufferLatencyChasing:true,autoCleanupSourceBuffer:true});
-  v.onplaying=()=>{ t.tries=0; status(t,''); info(); };
+  v.onplaying=()=>{ t.tries=0; status(t,''); info(); setTimeout(()=>{ if(!dead()) keepPicture(t); },1500); };
   p.on(mpegts.Events.STATISTICS_INFO,s=>{ t.kbs=Math.round(s.speed||0); if(t.i===sel) info(); });
   p.on(mpegts.Events.ERROR,fail);
   p.attachMediaElement(v); p.load(); Promise.resolve(p.play()).catch(()=>{});
