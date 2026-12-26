@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0b0d11">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Camlite Premium">
+<title>Camlite Premium</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mpegts.js/1.7.3/mpegts.js"></script>
+<style>
+:root{--bg:#0b0d10;--card:#161a21;--line:#232933;--txt:#e8eaee;--mut:#9aa3ae;--acc:#2f81f7;--ok:#2fbf71}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--txt);font:14px/1.4 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.hide{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+#login{height:100dvh;display:flex;flex-direction:column;justify-content:center;padding:28px 24px;gap:14px}
+.brand{text-align:center;font-size:21px;font-weight:700}.brand span{color:var(--acc)}
+#login input{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--txt);font-size:15px;outline:none}
+.primary{background:var(--acc);border-radius:10px;padding:12px;font-weight:700;text-align:center;display:block;text-decoration:none;color:#fff}
+.muted{color:var(--mut);font-size:12px;text-align:center}
+.top{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px}
+.top b{flex:1;font-size:16px}
+.ib{min-width:40px;height:36px;padding:0 10px;border-radius:9px;background:var(--card);font-weight:600;font-size:13px}
+#devlist{padding:4px 8px;overflow-y:auto;max-height:calc(100dvh - 60px)}
+.dev{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border-radius:10px;padding:12px;margin-bottom:6px}
+.dev i{width:8px;height:8px;border-radius:4px;background:var(--ok)}
+.dev span{flex:1}.dev b{display:block}.dev small{color:var(--mut)}
+#single{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+#stage{background:#000;width:100%}
+#grid{display:grid;gap:1px;width:100%}
+.tile{position:relative;background:#12161d;aspect-ratio:4/3;min-width:0;min-height:0;overflow:hidden;outline:0}
+.tile.sel:after{content:"";position:absolute;inset:0;border:2px solid var(--acc);pointer-events:none}
+.tile video{width:100%;height:100%;object-fit:contain;display:block;background:#000;pointer-events:none}
+.tile .st{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;color:var(--mut)}
+.tile .nm{position:absolute;left:0;bottom:0;max-width:100%;padding:1px 5px;background:#0009;font-size:9px;white-space:nowrap;overflow:hidden}
+#info{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;font-size:12px;color:var(--mut)}
+.tools{display:grid;gap:5px;padding:3px 8px}
+.tools button{height:40px;border-radius:9px;background:var(--card);font-weight:600;font-size:12px}
+.tools button.on{background:var(--acc);color:#fff}
+.tools button.dim{color:#6d7682}
+#chips{flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-content:start;padding:6px 8px}
+#chips button{height:36px;border-radius:8px;background:var(--card);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px;border:2px solid var(--card)}
+#chips button.on{border-color:var(--acc)}
+#exit{position:absolute;top:6px;right:6px;z-index:5;width:40px;height:40px;border-radius:20px;background:#000a;display:none;font-size:18px}
+#single.full{background:#000}
+#single.full>.top,#single.full>#info,#single.full>.tools,#single.full>#chips{display:none}
+#single.full #exit{display:block}
+#single.full #stage{flex:1;min-height:0;display:flex}
+#single.full #grid{height:100%}
+#single.full .tile{aspect-ratio:auto}
+#single.full.turn{right:auto;bottom:auto;width:100vh;width:100dvh;height:100vw;transform-origin:top left;transform:translateX(100vw) rotate(90deg)}
+@media (orientation:landscape) and (max-height:560px){
+ #single>.top,#single>#info,#single>.tools,#single>#chips{display:none}
+ #single #exit{display:block}#single #stage{flex:1;min-height:0;display:flex}
+ #single #grid{height:100%}#single .tile{aspect-ratio:auto}
+}
+#sites{position:fixed;inset:0;background:#0009;z-index:40;display:flex;align-items:flex-end}
+#sheet{background:var(--card);width:100%;border-radius:16px 16px 0 0;padding:14px 14px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px solid var(--line)}.row span:first-child{color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#232a36;padding:9px 14px;border-radius:9px;font-size:13px;z-index:60;width:max-content;max-width:90%;text-align:center}
+#upd{position:fixed;inset:0;z-index:80;background:#000c;display:flex;align-items:center;justify-content:center;padding:28px}
+#upd>div{background:var(--card);border-radius:14px;padding:20px;text-align:center;width:100%;max-width:300px}#upd .primary{width:100%}
+</style>
+</head>
+<body>
+<div id="login">
+  <div class="brand">Camlite <span>Premium</span></div>
+  <input id="lu" placeholder="Mobile number" autocomplete="username">
+  <input id="lp" type="password" placeholder="Password" autocomplete="current-password">
+  <button class="primary" id="lbtn" onclick="doLogin()">Log in</button>
+  <div class="muted">Powered by SHEYON CORP · Tiruppur</div>
+</div>
+<div id="main" class="hide">
+  <div class="top"><b>Devices</b><button class="ib" onclick="openSites()">Account</button></div>
+  <div id="devlist"></div>
+</div>
+<div id="single" class="hide">
+  <button id="exit" aria-label="Close" onclick="closeSingle()">✕</button>
+  <div class="top"><button class="ib" aria-label="Back" onclick="closeSingle()">‹</button><b id="devName"></b><button class="ib" id="playBtn" onclick="togglePlay()">Stop</button></div>
+  <div id="stage"><div id="grid"></div></div>
+  <div id="info"><span id="selName"></span><span id="selInfo"></span></div>
+  <div class="tools" style="grid-template-columns:repeat(4,1fr)" id="layouts">
+    <button data-n="1" onclick="setLayout(1)">1</button><button data-n="4" onclick="setLayout(4)">2×2</button>
+    <button data-n="9" onclick="setLayout(9)">3×3</button><button data-n="16" onclick="setLayout(16)">4×4</button>
+  </div>
+  <div class="tools" style="grid-template-columns:1fr 1fr 2fr 2fr">
+    <button id="sdBtn" class="on" onclick="quality('sd')">SD</button><button id="hdBtn" class="dim" onclick="quality('hd')">HD</button>
+    <button onclick="snap()">Snapshot</button><button onclick="fullScreen()">Full screen</button>
+  </div>
+  <div class="tools hide" style="grid-template-columns:1fr 1fr 1fr" id="pager">
+    <button onclick="turnPage(-1)">‹ Previous</button><button id="pageNo" disabled></button><button onclick="turnPage(1)">Next ›</button>
+  </div>
+  <div id="chips"></div>
+</div>
+<div id="sites" class="hide" onclick="if(event.target===this)closeSites()"><div id="sheet"></div></div>
+<script>
+let TOKEN=null, DATA=[], S=0, layout=16, back=16, page=0, sel=0, playing=true, gen=0;
+let tiles=[];
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const keep={get(){try{return localStorage.getItem('cl_t')}catch(e){return null}},set(v){try{v?localStorage.setItem('cl_t',v):localStorage.removeItem('cl_t')}catch(e){}}};
+async function api(method,p,body){
+  const r=await fetch('/api'+p,{method,headers:{'Content-Type':'application/json',...(TOKEN?{Authorization:'Bearer '+TOKEN}:{})},body:body?JSON.stringify(body):undefined});
+  if(r.status===401 && TOKEN && p!=='/login') setTimeout(logout,0);
+  if(!r.ok){ let e; try{e=(await r.json()).error}catch(_){} throw new Error(e||('HTTP '+r.status)); }
+  return r.json();
+}
+let tt;
+function toast(m){ let e=$('.toast'); if(e)e.remove(); e=document.createElement('div'); e.className='toast'; e.textContent=m; document.body.appendChild(e); clearTimeout(tt); tt=setTimeout(()=>e.remove(),2600); }
+
+async function enter(){
+  DATA=await api('GET','/sites'); if(!DATA.length) throw new Error('No devices on this account');
+  $('#lp').value=''; $('#login').classList.add('hide'); $('#main').classList.remove('hide');
+  $('#devlist').innerHTML=DATA.map((s,i)=>`<button class="dev" onclick="openDevice(${i})"><i></i><span><b>${esc(s.name)}</b><small>${s.cams.length} cameras</small></span>›</button>`).join('');
+}
+async function doLogin(){
+  const b=$('#lbtn'); b.textContent='Logging in…';
+  try{ const j=await api('POST','/login',{user:$('#lu').value.trim(),pass:$('#lp').value}); TOKEN=j.token; keep.set(TOKEN); await enter(); }
+  catch(e){ toast(e.message||'Login failed'); }
+  b.textContent='Log in';
+}
+function logout(){ keep.set(null); TOKEN=null; stopAll(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
+
+/* account sheet */
+function openSites(){
+  const hevc=!!(window.MediaSource && MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.B0"'));
+  $('#sheet').innerHTML=`<div class="row"><span>Devices</span><span>${DATA.length}</span></div>
+    <div class="row"><span>Installed by</span><span>SHEYON CORP</span></div>
+    <div class="row"><span>This phone can play H.265 HD</span><span>${hevc?'Yes':'No'}</span></div>
+    <a class="primary" href="tel:9600602332">Call SHEYON CORP</a>
+    <button class="ib" style="height:40px;background:#232933" onclick="logout()">Log out</button>
+    <div class="muted">Camlite Premium · v1.2</div>`;
+  $('#sites').classList.remove('hide');
+}
+function closeSites(){ $('#sites').classList.add('hide'); }
+
+/* live view */
+const cams=()=>DATA[S].cams;
+function openDevice(i){
+  S=i; layout=back=16; page=0; sel=0; playing=true;
+  $('#devName').textContent=DATA[S].name; $('#single').classList.remove('hide'); render();
+}
+function closeSingle(){
+  const el=$('#single'); if(el.classList.contains('hide')) return;
+  if(el.classList.contains('full')){ el.classList.remove('full','turn'); return; }
+  if(layout===1 && back!==1){ setLayout(back); return; }
+  stopAll(); el.classList.add('hide');
+}
+function setLayout(n){ if(n===1 && layout!==1) back=layout; else if(n!==1) back=n; layout=n; page=Math.floor(sel/n); render(); }
+function turnPage(d){ const pages=Math.ceil(cams().length/layout); page=(page+d+pages)%pages; sel=page*layout; render(); }
+function select(i){ sel=i; mark(); }
+function openOne(i){ sel=i; setLayout(1); }
+function mark(){
+  tiles.forEach(t=>t.el.classList.toggle('sel',t.i===sel));
+  document.querySelectorAll('#chips button').forEach((b,i)=>b.classList.toggle('on',i===sel));
+  $('#selName').textContent=cams()[sel]?cams()[sel].name:''; info();
+}
+function info(){
+  const t=tiles.find(t=>t.i===sel), v=t&&t.el.querySelector('video');
+  $('#selInfo').textContent=v&&v.videoWidth?v.videoWidth+'×'+v.videoHeight+(t.kbs?' · '+t.kbs+' KB/s':''):'';
+}
+function stopTile(t){ clearTimeout(t.timer); if(t.player){ try{t.player.destroy()}catch(e){} t.player=null; } }
+function stopAll(){ gen++; tiles.forEach(stopTile); tiles=[]; }
+function render(){
+  stopAll();
+  const list=cams(), n=Math.sqrt(layout), pages=Math.max(1,Math.ceil(list.length/layout));
+  const grid=$('#grid'); grid.innerHTML='';
+  grid.style.gridTemplateColumns=`repeat(${n},minmax(0,1fr))`; grid.style.gridTemplateRows=`repeat(${n},minmax(0,1fr))`;
+  for(let k=0;k<layout;k++){
+    const i=page*layout+k, c=list[i], el=document.createElement('div'); el.className='tile'; grid.appendChild(el);
+    if(!c) continue;
+    el.innerHTML=`<video muted playsinline autoplay></video><div class="st"></div><div class="nm">${esc(c.name)}</div>`;
+    const t={i,cam:c,el,tries:0,player:null}; tiles.push(t);
+    el.onclick=()=>{ if(t.failed){ t.tries=0; start(t,gen); } if(layout>1 && sel===i) openOne(i); else select(i); };
+    if(playing) t.timer=setTimeout(start,(tiles.length-1)*150,t,gen); else status(t,'Stopped');
+  }
+  document.querySelectorAll('#layouts button').forEach(b=>b.classList.toggle('on',+b.dataset.n===layout));
+  $('#pager').classList.toggle('hide',pages<2); $('#pageNo').textContent=(page+1)+' / '+pages;
+  $('#playBtn').textContent=playing?'Stop':'Play';
+  $('#chips').innerHTML=list.map((c,i)=>`<button onclick="openOne(${i})">${esc(c.name)}</button>`).join('');
+  mark();
+}
+function status(t,m){ const s=t.el.querySelector('.st'); if(s) s.textContent=m; }
+async function start(t,g){
+  stopTile(t); t.failed=false; status(t,'Connecting…');
+  const dead=()=>g!==gen;
+  const fail=()=>{
+    if(dead()) return; stopTile(t);
+    if(t.tries<4){ t.tries++; status(t,'Connecting…'); t.timer=setTimeout(start,2500,t,g); }
+    else { t.failed=true; status(t,'No video · tap to retry'); }
+  };
+  if(!(window.mpegts && mpegts.isSupported())){ status(t,'This phone can’t play'); return; }
+  let r; try{ r=await api('POST','/stream/start',{site:DATA[S].id,cam:t.cam.idx,quality:'sd'}); }catch(e){ return fail(); }
+  if(dead()) return; if(!r||!r.url) return fail();
+  const v=t.el.querySelector('video');
+  const p=t.player=mpegts.createPlayer({type:'flv',isLive:true,hasAudio:false,url:r.url},
+    {enableWorker:false,enableStashBuffer:false,stashInitialSize:128,liveBufferLatencyChasing:true,autoCleanupSourceBuffer:true});
+  v.onplaying=()=>{ t.tries=0; status(t,''); info(); };
+  p.on(mpegts.Events.STATISTICS_INFO,s=>{ t.kbs=Math.round(s.speed||0); if(t.i===sel) info(); });
+  p.on(mpegts.Events.ERROR,fail);
+  p.attachMediaElement(v); p.load(); Promise.resolve(p.play()).catch(()=>{});
+}
+function togglePlay(){ playing=!playing; render(); }
+function quality(q){ if(q==='hd') toast('HD is not set up for this device yet. Showing SD.'); }
+function snap(){
+  const t=tiles.find(t=>t.i===sel), v=t&&t.el.querySelector('video');
+  if(!v||!v.videoWidth){ toast('Tap a playing camera first'); return; }
+  const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0);
+  const a=document.createElement('a'); a.href=c.toDataURL('image/jpeg',0.92); a.download=(t.cam.name+' '+new Date().toLocaleString('sv')).replace(/[^\w]+/g,'-')+'.jpg'; a.click();
+  toast('Snapshot saved');
+}
+function fullScreen(){ const el=$('#single'); el.classList.add('full'); el.classList.toggle('turn',innerHeight>innerWidth); }
+addEventListener('resize',()=>{ const el=$('#single'); if(el.classList.contains('full')) el.classList.toggle('turn',innerHeight>innerWidth); });
+/* swipe: next camera (single) or next page */
+let sx=0,sy=0;
+$('#stage').addEventListener('touchstart',e=>{ sx=e.touches[0].clientX; sy=e.touches[0].clientY; },{passive:true});
+$('#stage').addEventListener('touchend',e=>{
+  const turned=$('#single').classList.contains('turn');
+  let dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy; if(turned) [dx,dy]=[dy,-dx];
+  if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)) return;
+  const d=dx<0?1:-1;
+  if(layout===1){ sel=(sel+d+cams().length)%cams().length; page=sel; render(); } else if(cams().length>layout) turnPage(d);
+},{passive:true});
+/* no data use while the app is in the background */
+document.addEventListener('visibilitychange',()=>{ if($('#single').classList.contains('hide')) return; if(document.hidden) stopAll(); else render(); });
+
+/* new version on the server: centre pop-up, must refresh */
+let shell=null;
+async function checkUpdate(){
+  try{ const t=await (await fetch('/index.html',{cache:'no-store'})).text();
+    if(!t.includes('Camlite')) return; if(shell===null){ shell=t; return; }
+    if(t!==shell && !$('#upd')){ const d=document.createElement('div'); d.id='upd'; d.innerHTML='<div><b>New update</b><p>Refresh to continue.</p><button class="primary" onclick="location.reload()">Refresh</button></div>'; document.body.appendChild(d); stopAll(); } }catch(e){}
+}
+checkUpdate(); setInterval(checkUpdate,300000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkUpdate(); });
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+(async()=>{ const t=keep.get(); if(!t) return; TOKEN=t; try{ await enter(); }catch(e){ TOKEN=null; if(/log in/i.test(e.message)) keep.set(null); } })();
+</script>
+</body>
+</html>

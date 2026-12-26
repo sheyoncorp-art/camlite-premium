@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Camlite Admin</title>
+<style>
+:root{--bg:#0b0d11;--card:#171b23;--line:#272d39;--txt:#eef2f7;--mut:#8b94a3;--acc:#2f81f7;--bad:#ef6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:10px}header{display:flex;gap:8px;align-items:center;margin-bottom:8px}h1{font-size:15px;margin:0;flex:1}h1 span{color:var(--acc)}
+input,textarea{width:100%;background:#0f131a;border:1px solid var(--line);border-radius:7px;color:var(--txt);font:inherit;padding:6px 8px}textarea{resize:vertical}
+label{display:block;color:var(--mut);font-size:11px;margin:6px 0 2px}
+button{white-space:nowrap;background:var(--acc);color:#fff;border:0;border-radius:7px;font:600 12px system-ui;padding:6px 11px;cursor:pointer}button.sec{background:#252c38}button.del{background:none;color:var(--bad);padding:6px 4px}
+details{background:var(--card);border:1px solid var(--line);border-radius:9px;margin-bottom:6px;padding:0 10px}summary{cursor:pointer;padding:8px 0;font-weight:600}summary small{color:var(--mut);font-weight:400}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bar{display:flex;gap:8px;margin:8px 0 10px;align-items:center}.bar .sp{flex:1}
+.site{border-top:1px solid var(--line);padding-top:4px}.hint{color:var(--mut);font-size:11px}.hide{display:none}
+#msg{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#1c2230;border:1px solid var(--line);border-radius:8px;padding:8px 14px}
+</style></head><body><main>
+<header><h1>Camlite <span>Admin</span> · SHEYON CORP</h1><button class="sec hide" id="out">Log out</button></header>
+<form id="login"><label>Admin password</label><input type="password" id="pw" autocomplete="current-password"><div class="bar"><button>Log in</button></div></form>
+<div id="app" class="hide">
+  <div class="bar"><input id="q" placeholder="Search name or mobile"><button id="add" type="button">+ Customer</button></div>
+  <div id="new"></div><div id="list"></div>
+</div></main><div id="msg" class="hide"></div>
+<script>
+const $=s=>document.querySelector(s); let T=sessionStorage.getItem('cl_a'), DATA=[], timer;
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+function msg(m){ const e=$('#msg'); e.textContent=m; e.classList.remove('hide'); clearTimeout(timer); timer=setTimeout(()=>e.classList.add('hide'),3500); }
+async function api(path,body){
+  const r=await fetch('/api/admin/'+path,{method:body?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:body&&JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401 && path!=='login') show(false);
+  if(!r.ok) throw new Error(j.error||('Error '+r.status)); return j;
+}
+function show(on){ $('#app').classList.toggle('hide',!on); $('#out').classList.toggle('hide',!on); $('#login').classList.toggle('hide',on); if(!on){T=null;sessionStorage.removeItem('cl_a');} }
+const siteFields=s=>`<div class="two"><div><label>Site name</label><input name="sname" value="${esc(s.name||'Home')}"></div>
+ <div><label>NVR device ID (20 digits)</label><input name="nvr" inputmode="numeric" maxlength="20" value="${esc(s.nvrId)}" required></div></div>
+ <label>Camera names, one per line (line 1 = channel 1; leave a line empty to skip a channel)</label>
+ <textarea name="cams" rows="${Math.min(16,Math.max(4,String(s.cameras||'').split('\n').length))}" required>${esc(s.cameras)}</textarea>`;
+const custFields=c=>`<div class="two"><div><label>Customer name</label><input name="name" value="${esc(c.name)}" required></div>
+ <div><label>Mobile number (login)</label><input name="phone" value="${esc(c.phone)}" required></div></div>
+ <label>${c.id?'New password (leave empty to keep)':'Password (8 or more characters)'}</label><input name="password" type="text" autocomplete="off" minlength="8" ${c.id?'':'required'}>`;
+const readSite=f=>({name:f.sname.value,nvrId:f.nvr.value.trim(),cameras:f.cams.value});
+function render(){
+  const q=$('#q').value.toLowerCase();
+  const open=new Set([...document.querySelectorAll('#list details[open]')].map(d=>d.dataset.id));
+  $('#list').innerHTML=DATA.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q)).map(c=>`<details data-id="${c.id}" ${open.has(String(c.id))?'open':''}>
+   <summary>${esc(c.name)} <small>· ${esc(c.phone)} · ${c.sites.length} site(s)</small></summary>
+   <form data-kind="cust" data-id="${c.id}">${custFields(c)}<div class="bar"><button>Save customer</button><span class="sp"></span><button type="button" class="del" data-del="c:${c.id}">Delete customer</button></div></form>
+   ${c.sites.map(s=>`<form class="site" data-kind="site" data-id="${s.id}">${siteFields(s)}<div class="bar"><button>Save site</button><span class="sp"></span><button type="button" class="del" data-del="s:${s.id}">Delete site</button></div></form>`).join('')}
+   <div class="bar"><button type="button" class="sec" data-addsite="${c.id}">+ Site</button></div></details>`).join('')||'<div class="hint">No customers.</div>';
+}
+async function load(){ DATA=await api('customers'); show(true); render(); }
+$('#login').onsubmit=async e=>{ e.preventDefault(); try{ T=(await api('login',{password:$('#pw').value})).token; sessionStorage.setItem('cl_a',T); $('#pw').value=''; await load(); }catch(x){ msg(x.message); } };
+$('#out').onclick=()=>{ show(false); $('#list').innerHTML=$('#new').innerHTML=''; };
+$('#q').oninput=render;
+$('#add').onclick=()=>{ $('#new').innerHTML=$('#new').innerHTML?'':`<details open><summary>New customer</summary><form data-kind="new">${custFields({})}${siteFields({})}
+ <div class="hint">On the NVR set GB28181 stream type to Sub stream, and every sub stream to H.264.</div><div class="bar"><button>Create customer</button></div></form></details>`; };
+document.addEventListener('submit',async e=>{
+  const f=e.target; if(f.id==='login') return; e.preventDefault(); const k=f.dataset.kind, el=f.elements;
+  try{
+    if(k==='new'){ await api('customer',{name:el.name.value,phone:el.phone.value,password:el.password.value,site:readSite(el)}); $('#new').innerHTML=''; }
+    if(k==='cust') await api('customer',{id:+f.dataset.id,name:el.namedItem('name').value,phone:el.phone.value,password:el.password.value});
+    if(k==='site') await api('site',{id:f.dataset.id,...readSite(el)});
+    if(k==='addsite') await api('site',{customerId:+f.dataset.id,...readSite(el)});
+    await load(); msg('Saved');
+  }catch(x){ msg(x.message); }
+});
+document.addEventListener('click',async e=>{
+  const a=e.target.dataset.addsite, d=e.target.dataset.del;
+  if(a){ e.target.parentElement.outerHTML=`<form class="site" data-kind="addsite" data-id="${a}">${siteFields({name:'Shop'})}<div class="bar"><button>Add site</button></div></form>`; return; }
+  if(d){
+    if(e.target.dataset.sure!=='1'){ e.target.dataset.sure='1'; e.target.textContent='Tap again to delete'; return; }
+    const [kind,id]=d.split(':'); try{ await api('delete',kind==='c'?{customerId:+id}:{siteId:id}); await load(); msg('Deleted'); }catch(x){ msg(x.message); }
+  }
+});
+if(T) load().catch(()=>show(false));
+</script></body></html>
