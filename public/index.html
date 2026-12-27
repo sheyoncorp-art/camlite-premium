@@ -102,6 +102,33 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 #chips button.on b{border:2px solid var(--acc)}
 #single.full>#bar,#single.full>#lay,#single.full .badge{display:none}
 @media (orientation:landscape) and (max-height:560px){ #single>#bar,#single>#lay,#single .badge{display:none} }
+/* alerts */
+.top .act{width:36px;height:30px;font-size:20px;color:#4d8dee}
+.view{padding:0 12px 100px;overflow-y:auto;height:calc(100dvh - 60px - env(safe-area-inset-top))}
+.filt{display:flex;gap:8px;margin-bottom:8px}
+.filt button{height:32px;padding:0 15px;border-radius:16px;background:var(--card);font-size:13px}
+.filt button.on{background:var(--acc);color:#fff}
+.day{color:var(--mut);font-size:12px;padding:4px 6px}
+.al{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:12px;padding:8px;margin-bottom:8px}
+.al .pic{width:86px;height:64px;border-radius:8px;background:#000 center/cover no-repeat;flex:none}
+.al .t{flex:1;min-width:0}.al .t b{display:block;font-size:14px}.al .t small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tag{font-size:11px;border-radius:10px;padding:2px 9px;flex:none}
+.tag.night{background:#5a1f23;color:#ff9a9a}.tag.person{background:#4a3612;color:#ffc65c}.tag.vehicle{background:#1c3358;color:#8fbaff}
+.empty{text-align:center;color:var(--mut);padding:50px 20px;font-size:13px}
+.box{background:var(--card);border-radius:14px;padding:0 14px;margin-bottom:10px}
+.line{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:48px;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.line:last-child{border-bottom:0}.line small{display:block;color:var(--mut);font-size:11px}
+.sw{width:42px;height:24px;border-radius:12px;background:#555;position:relative;flex:none}
+.sw:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:9px;background:#fff}
+.sw.on{background:var(--acc)}.sw.on:after{left:21px}
+.line input[type=time]{background:#1b1b1d;color:#4d8dee;border:1px solid var(--line);border-radius:8px;padding:5px 6px;font:inherit;color-scheme:dark}
+#siren{position:fixed;inset:0;z-index:70;background:linear-gradient(#7f1418,#2a0b0d);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;overflow-y:auto}
+#siren .bell{width:96px;height:96px;border-radius:48px;background:#d93a3a;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 14px #d93a3a44,0 0 0 30px #d93a3a22;margin:20px 0 26px;flex:none;animation:pulse 1s infinite alternate}
+@keyframes pulse{to{transform:scale(1.08)}}
+#siren h2{margin:0;font-size:25px}#siren p{margin:0;color:#f0c9c9}
+#siren img{width:100%;max-width:420px;max-height:40dvh;object-fit:contain;border-radius:12px;background:#0006}
+#siren button{width:100%;max-width:420px;height:48px;border-radius:24px;font-weight:700;border:1px solid #fff;flex:none}
+#siren button.live{background:#fff;color:#7f1418}
 </style>
 </head>
 <body>
@@ -113,9 +140,11 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   <div class="muted">Powered by SHEYON CORP · Tiruppur</div>
 </div>
 <div id="main" class="hide">
-  <div class="top"><b class="brandh">Camlite <span>Premium</span></b></div>
+  <div class="top"><button class="rnd hide" id="backBtn" aria-label="Back" onclick="tab('alerts')"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button><b id="title"></b><button class="act hide" id="gear" aria-label="Alert settings" onclick="tab('settings')">⚙</button></div>
   <div id="devlist"></div>
-  <div class="nav"><button class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button><button onclick="openSites()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg><span>Me</span></button></div>
+  <div id="alist" class="view hide"></div>
+  <div id="aset" class="view hide"></div>
+  <div class="nav"><button class="on" id="navHome" onclick="tab('home')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button><button id="navAlerts" onclick="tab('alerts')"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21h4"/></svg><span>Alerts</span></button><button onclick="openSites()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 5-6 8-6s7 1 8 6"/></svg><span>Me</span></button></div>
 </div>
 <div id="single" class="hide">
   <button id="exit" aria-label="Close" onclick="closeSingle()">✕</button>
@@ -131,6 +160,7 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
   <div id="lay" class="hide"><button data-n="1" onclick="setLayout(1)">1</button><button data-n="4" onclick="setLayout(4)">2×2</button><button data-n="9" onclick="setLayout(9)">3×3</button><button data-n="16" onclick="setLayout(16)">4×4</button></div>
   <div id="chips"></div>
 </div>
+<div id="siren" class="hide" role="alertdialog"></div>
 <div id="sites" class="hide" onclick="if(event.target===this)closeSites()"><div id="sheet"></div></div>
 <script>
 let TOKEN=null, DATA=[], S=0, layout=16, back=16, page=0, sel=0, playing=true, gen=0;
@@ -150,7 +180,7 @@ function toast(m){ let e=$('.toast'); if(e)e.remove(); e=document.createElement(
 async function enter(){
   DATA=await api('GET','/sites'); if(!DATA.length) throw new Error('No devices on this account');
   $('#lp').value=''; $('#login').classList.add('hide'); $('#main').classList.remove('hide');
-  renderHome();
+  tab('home'); startAlerts();
 }
 /* camera pictures on Home: the last frame seen on this phone */
 const thKey=(site,idx)=>'cl_th_'+site+'_'+idx, shown={};
@@ -167,14 +197,14 @@ function keepPicture(t){
   const v=t.el.querySelector('video'); if(!v||!v.videoWidth||!TOKEN) return;
   try{ const c=document.createElement('canvas'); c.width=320; c.height=240; c.getContext('2d').drawImage(v,0,0,320,240); localStorage.setItem(thKey(DATA[S].id,t.cam.idx),c.toDataURL('image/jpeg',0.6)); }catch(e){}
 }
-function dropPictures(){ try{ Object.keys(localStorage).filter(k=>k.startsWith('cl_th_')).forEach(k=>localStorage.removeItem(k)); }catch(e){} }
+function dropPictures(){ try{ Object.keys(localStorage).filter(k=>k.startsWith('cl_th_')||k==='cl_rung').forEach(k=>localStorage.removeItem(k)); }catch(e){} }
 async function doLogin(){
   const b=$('#lbtn'); b.textContent='Logging in…';
   try{ const j=await api('POST','/login',{user:$('#lu').value.trim(),pass:$('#lp').value}); TOKEN=j.token; keep.set(TOKEN); await enter(); }
   catch(e){ toast(e.message||'Login failed'); }
   b.textContent='Log in';
 }
-function logout(){ keep.set(null); TOKEN=null; stopAll(); dropPictures(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
+function logout(){ keep.set(null); TOKEN=null; endAlerts(); stopAll(); dropPictures(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
 
 /* account sheet */
 function openSites(){
@@ -184,10 +214,141 @@ function openSites(){
     <div class="row"><span>This phone can play H.265 HD</span><span>${hevc?'Yes':'No'}</span></div>
     <a class="primary" href="tel:9600602332">Call SHEYON CORP</a>
     <button class="ib" style="height:40px;background:#232933" onclick="logout()">Log out</button>
-    <div class="muted">Camlite Premium · v1.4</div>`;
+    <div class="muted">Camlite Premium · v1.5</div>`;
   $('#sites').classList.remove('hide');
 }
 function closeSites(){ $('#sites').classList.add('hide'); }
+
+/* ---------------- alerts ---------------- */
+const TITLE='Camlite <span>Premium</span>';
+let view='home', ALERTS=[], filter='all', lastId=0, poll=null, photos=new Map(), W=null, ws=0, asession=0;
+function tab(name){
+  view=name;
+  $('#title').className=name==='home'?'brandh':''; $('#title').innerHTML=name==='home'?TITLE:name==='alerts'?'Alerts':'Alert settings';
+  $('#devlist').classList.toggle('hide',name!=='home'); $('#alist').classList.toggle('hide',name!=='alerts'); $('#aset').classList.toggle('hide',name!=='settings');
+  $('#backBtn').classList.toggle('hide',name!=='settings'); $('#gear').classList.toggle('hide',name!=='alerts');
+  $('#navHome').classList.toggle('on',name==='home'); $('#navAlerts').classList.toggle('on',name!=='home');
+  if(name==='home') renderHome(); else if(name==='alerts'){ renderAlerts(); loadAlerts(); } else loadSettings();
+}
+const siteOf=a=>DATA.find(s=>s.id===a.site);
+const camName=a=>a.name||('Camera '+a.cam);
+const timeOf=a=>new Date(a.ts).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase();
+const isNight=a=>{ const h=new Date(a.ts).getHours(); return h>=22||h<6; };
+const what=a=>a.type==='vehicle'?'Vehicle':'Person';
+function photo(id){
+  if(!photos.has(id)) photos.set(id,fetch('/api/alerts/'+id+'/photo',{headers:{Authorization:'Bearer '+TOKEN}})
+    .then(r=>r.ok?r.blob():Promise.reject()).then(b=>URL.createObjectURL(b)).catch(()=>{ photos.delete(id); return null; }));
+  return photos.get(id);
+}
+function renderAlerts(){
+  if(view!=='alerts') return;
+  const list=ALERTS.filter(a=>filter==='all'||(filter==='night'?isNight(a):a.type===filter));
+  const today=new Date().toDateString(), yest=new Date(Date.now()-86400000).toDateString();
+  let day='', html='<div class="filt">'+[['all','All'],['person','Person'],['vehicle','Vehicle'],['night','Night']]
+    .map(f=>`<button class="${filter===f[0]?'on':''}" onclick="filter='${f[0]}';renderAlerts()">${f[1]}</button>`).join('')+'</div>';
+  for(const a of list){
+    const d=new Date(a.ts).toDateString();
+    if(d!==day){ day=d; html+=`<div class="day">${d===today?'Today':d===yest?'Yesterday':new Date(a.ts).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</div>`; }
+    const tag=isNight(a)?['night','Night']:[a.type==='vehicle'?'vehicle':'person',what(a)];
+    html+=`<button class="al" onclick="showAlert(${a.id},false)"><div class="pic" data-id="${a.id}"></div><div class="t"><b>${what(a)}</b><small>${esc(camName(a))}${DATA.length>1&&siteOf(a)?' · '+esc(siteOf(a).name):''}</small><small>${timeOf(a)}</small></div><span class="tag ${tag[0]}">${tag[1]}</span></button>`;
+  }
+  if(!list.length) html+='<div class="empty">No alerts yet.<br>Tap ⚙ to choose cameras and hours.</div>';
+  const box=$('#alist'), top=box.scrollTop; box.innerHTML=html; box.scrollTop=top;
+  box.querySelectorAll('.al .pic').forEach(p=>photo(+p.dataset.id).then(u=>{ if(u) p.style.backgroundImage=`url("${u}")`; }));
+}
+/* one request at a time; new alerts ring the siren */
+let loading=false;
+async function loadAlerts(){
+  if(!TOKEN || loading || document.hidden) return; loading=true; const mine=asession;
+  try{
+    const first=!lastId, j=await api('GET','/alerts'+(first?'':'?after='+lastId));
+    if(mine===asession && j.alerts.length){
+      lastId=Math.max(lastId,...j.alerts.map(a=>a.id));
+      ALERTS=j.alerts.concat(ALERTS).slice(0,200); renderAlerts();
+      const fresh=j.alerts.find(a=>j.now-a.ts<120000);
+      let rung=0; try{ rung=+localStorage.getItem('cl_rung')||0; }catch(e){}
+      if(fresh && fresh.id>rung){ try{ localStorage.setItem('cl_rung',fresh.id); }catch(e){} showAlert(fresh.id,true); }
+    }
+  }catch(e){}
+  loading=false;
+}
+function startAlerts(){ endAlerts(); loadAlerts(); poll=setInterval(loadAlerts,5000); }
+function endAlerts(){ asession++; clearInterval(poll); poll=null; ALERTS=[]; lastId=0; loading=false; W=null; ringOff(); $('#siren').classList.add('hide'); photos.forEach(p=>p.then(u=>u&&URL.revokeObjectURL(u))); photos.clear(); }
+
+/* siren: made on the phone, rings only while the app is open */
+let AC=null, osc=null, ringTimer=null, buzz=null;
+const sirenOn=()=>{ try{ return localStorage.getItem('cl_siren')!=='0'; }catch(e){ return true; } };
+function unlockSound(){ try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); }catch(e){} }
+addEventListener('pointerdown',unlockSound,{passive:true});
+function ringOn(){
+  ringOff(); unlockSound();
+  if(navigator.vibrate){ const v=()=>navigator.vibrate([600,200,600]); v(); buzz=setInterval(v,1600); }
+  if(!AC) return;
+  const o=AC.createOscillator(), g=AC.createGain(); o.type='square'; g.gain.value=0.35; o.connect(g); g.connect(AC.destination);
+  let up=false; const sweep=()=>{ up=!up; o.frequency.linearRampToValueAtTime(up?1300:700,AC.currentTime+0.45); };
+  o.frequency.setValueAtTime(700,AC.currentTime); o.start(); sweep(); ringTimer=setInterval(sweep,500); osc=o;
+  setTimeout(()=>{ if(osc===o) ringOff(); },60000);
+}
+function ringOff(){ clearInterval(ringTimer); clearInterval(buzz); if(navigator.vibrate) navigator.vibrate(0); if(osc){ try{osc.stop()}catch(e){} osc=null; } }
+function showAlert(id,ring){
+  const a=ALERTS.find(x=>x.id===id); if(!a) return;
+  const loud=ring&&sirenOn(), box=$('#siren');
+  box.innerHTML=`<div class="bell"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21h4"/></svg></div>
+    <h2>${what(a)} detected</h2><p>${esc(camName(a))} · ${timeOf(a)}</p><img alt="Alert photo">
+    <button class="live" id="sLive">View live</button><button id="sStop">${loud?'Stop siren':'Close'}</button>`;
+  box.classList.remove('hide');
+  photo(a.id).then(u=>{ const i=box.querySelector('img'); if(i&&u) i.src=u; });
+  const shut=()=>{ ringOff(); box.classList.add('hide'); };
+  $('#sStop').onclick=shut;
+  $('#sLive').onclick=()=>{
+    shut(); closeSites();
+    const i=DATA.findIndex(s=>s.id===a.site); if(i<0) return;
+    const k=DATA[i].cams.findIndex(c=>c.idx===a.cam); if(k<0) return;
+    stopAll(); $('#single').classList.remove('full','turn'); openDevice(i,k);
+  };
+  if(loud) ringOn();
+}
+
+/* alert settings */
+async function loadSettings(){
+  const s=DATA[ws]||DATA[0];
+  try{ const w=await api('GET','/watch?site='+encodeURIComponent(s.id)); if(view==='settings' && DATA[ws]===s){ W=w; renderSettings(); } }
+  catch(e){ toast(e.message); }
+}
+const sw=on=>`<span class="sw${on?' on':''}"></span>`;
+function renderSettings(){
+  const s=DATA[ws], box=$('#aset'), top=box.scrollTop;
+  const state=i=>{
+    if(!W.on||!W.cams.includes(i)) return '';
+    if(!W.engine.running) return 'Watching service is not running';
+    const v=W.engine.cams[i]; if(v) return v[0].toUpperCase()+v.slice(1);
+    const t=new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kolkata'}), f=W.from, u=W.to;
+    return f===u||(f<u?t>=f&&t<u:t>=f||t<u)?'Starting…':'Waits for alert hours';
+  };
+  box.innerHTML=(DATA.length>1?'<div class="filt">'+DATA.map((d,i)=>`<button class="${i===ws?'on':''}" onclick="ws=${i};loadSettings()">${esc(d.name)}</button>`).join('')+'</div>':'')
+    +`<div class="box"><button class="line" onclick="setW('on',!W.on)"><span>Alerts</span>${sw(W.on)}</button>
+      <button class="line" onclick="setW('person',!W.person)"><span>Person</span>${sw(W.person)}</button>
+      <button class="line" onclick="setW('vehicle',!W.vehicle)"><span>Vehicle</span>${sw(W.vehicle)}</button></div>
+    <div class="box"><div class="line"><span>Alerts from<small>Same time in both = all day</small></span><input type="time" value="${W.from}" onchange="setW('from',this.value)"></div>
+      <div class="line"><span>Alerts until</span><input type="time" value="${W.to}" onchange="setW('to',this.value)"></div>
+      <button class="line" onclick="toggleSiren()"><span>Siren on this phone<small>Rings while the app is open</small></span>${sw(sirenOn())}</button>
+      <button class="line" onclick="testSiren()"><span>Test the siren</span><span style="color:#4d8dee">▶</span></button></div>
+    <div class="day">Cameras that alert · ${W.cams.length} chosen, up to ${W.max}</div>
+    <div class="box">`+s.cams.map(c=>`<button class="line" onclick="setCam(${c.idx})"><span>${esc(c.name)}<small>${esc(state(c.idx))}</small></span>${sw(W.cams.includes(c.idx))}</button>`).join('')+'</div>';
+  box.scrollTop=top;
+}
+async function save(next){
+  const s=DATA[ws];
+  try{ await api('POST','/watch',{site:s.id,on:next.on,from:next.from,to:next.to,cams:next.cams,person:next.person,vehicle:next.vehicle}); W=next; if(next.on&&!next.cams.length) toast('Now choose the cameras below'); }
+  catch(e){ toast(e.message); }
+  renderSettings();
+}
+function setW(k,v){ if(v==='') return renderSettings(); save({...W,[k]:v}); }
+function setCam(i){ save({...W,cams:W.cams.includes(i)?W.cams.filter(x=>x!==i):[...W.cams,i]}); }
+function toggleSiren(){ try{ localStorage.setItem('cl_siren',sirenOn()?'0':'1'); }catch(e){} renderSettings(); }
+function testSiren(){ ringOn(); setTimeout(ringOff,2500); }
+setInterval(()=>{ if(view==='settings' && TOKEN && !document.hidden && !document.activeElement.matches('input')) loadSettings(); },6000);
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) ringOff(); else loadAlerts(); });
 
 /* live view */
 const cams=()=>DATA[S].cams;

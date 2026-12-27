@@ -52,6 +52,8 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS zones(site_id TEXT, n TEXT, cams TEXT, sched TEXT, siren TEXT, armed INTEGER DEFAULT 1);
  CREATE TABLE IF NOT EXISTS arm(site_id TEXT PRIMARY KEY, mode TEXT DEFAULT 'off');
  CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY, site_id TEXT, type TEXT, cam TEXT, text TEXT, plate TEXT, ts INTEGER);
+ CREATE TABLE IF NOT EXISTS watch(site_id TEXT PRIMARY KEY, enabled INTEGER DEFAULT 0, from_h TEXT DEFAULT '22:00',
+    to_h TEXT DEFAULT '06:00', cams TEXT DEFAULT '[]', person INTEGER DEFAULT 1, vehicle INTEGER DEFAULT 0);
 `);
 
 /* ---------------- one-time demo seed (Hari's demo NVR = "Home") ---------- */
@@ -257,7 +259,7 @@ app.post('/api/admin/site',admin,(req,res)=>{
   writeSite(old?b.id:'s'+crypto.randomBytes(6).toString('hex'),cid,site);
   res.json({ok:true});
 });
-const dropSite=id=>{ for(const t of ['cams','zones','arm','alerts']) db.prepare(`DELETE FROM ${t} WHERE site_id=?`).run(id); db.prepare('DELETE FROM sites WHERE id=?').run(id); };
+const dropSite=id=>{ for(const t of ['cams','zones','arm','alerts','watch']) db.prepare(`DELETE FROM ${t} WHERE site_id=?`).run(id); db.prepare('DELETE FROM sites WHERE id=?').run(id); };
 app.post('/api/admin/delete',admin,(req,res)=>{
   const {customerId,siteId}=req.body||{};
   db.transaction(()=>{
@@ -281,10 +283,57 @@ app.get('/api/sites',auth,(req,res)=>{
   res.json(out);
 });
 
+/* ---------------- alerts ----------------
+   The camlite-engine service watches the chosen cameras in the chosen hours
+   and writes to the alerts table. This part only holds settings and serves them. */
+const MAX_WATCH=Number(process.env.MAX_WATCH||10);      // cameras this server can watch
+const SHOTS=path.join(__dirname,'shots'), ENGINE=path.join(__dirname,'engine-status.json');
+const mine=(req,id)=>db.prepare('SELECT id FROM sites WHERE id=? AND customer_id=?').get(String(id||''),req.user.cid);
+const list=t=>{ try{ const a=JSON.parse(t); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
+const HHMM=/^([01]\d|2[0-3]):[0-5]\d$/;
+function watchOf(site){
+  const w=db.prepare('SELECT * FROM watch WHERE site_id=?').get(site);
+  return w ? {on:!!w.enabled,from:w.from_h,to:w.to_h,cams:list(w.cams),person:!!w.person,vehicle:!!w.vehicle}
+           : {on:false,from:'22:00',to:'06:00',cams:[],person:true,vehicle:false};
+}
+function engineState(site){
+  try{
+    if(Date.now()-fs.statSync(ENGINE).mtimeMs>30000) return {running:false,cams:{}};
+    const all=JSON.parse(fs.readFileSync(ENGINE,'utf8')).cams||{}, cams={};
+    for(const [k,v] of Object.entries(all)){ const [s,i]=k.split(':'); if(s===site) cams[i]=v; }
+    return {running:true,cams};
+  }catch(e){ return {running:false,cams:{}}; }
+}
+app.get('/api/watch',auth,(req,res)=>{
+  const s=mine(req,req.query.site); if(!s) return res.status(404).json({error:'no site'});
+  res.json({...watchOf(s.id),max:MAX_WATCH,engine:engineState(s.id)});
+});
+app.post('/api/watch',auth,(req,res)=>{
+  const b=req.body||{}; const s=mine(req,b.site); if(!s) return res.status(404).json({error:'no site'});
+  const have=new Set(db.prepare('SELECT idx FROM cams WHERE site_id=?').all(s.id).map(c=>c.idx));
+  const cams=[...new Set((Array.isArray(b.cams)?b.cams:[]).map(Number))].filter(i=>have.has(i));
+  if(!HHMM.test(b.from)||!HHMM.test(b.to)) return res.status(400).json({error:'Check the alert hours'});
+  const others=db.prepare('SELECT cams FROM watch WHERE enabled=1 AND site_id<>?').all(s.id).reduce((n,w)=>n+list(w.cams).length,0);
+  if(b.on && others+cams.length>MAX_WATCH) return res.status(400).json({error:`This server can watch ${MAX_WATCH} cameras. ${Math.max(0,MAX_WATCH-others)} are free.`});
+  db.prepare(`INSERT INTO watch(site_id,enabled,from_h,to_h,cams,person,vehicle) VALUES(?,?,?,?,?,?,?)
+    ON CONFLICT(site_id) DO UPDATE SET enabled=excluded.enabled,from_h=excluded.from_h,to_h=excluded.to_h,cams=excluded.cams,person=excluded.person,vehicle=excluded.vehicle`)
+    .run(s.id,b.on?1:0,b.from,b.to,JSON.stringify(cams),b.person?1:0,b.vehicle?1:0);
+  res.json({ok:true});
+});
+/* newest alerts across this customer's sites; ?after=<id> returns only newer ones */
 app.get('/api/alerts',auth,(req,res)=>{
-  if(!db.prepare('SELECT id FROM sites WHERE id=? AND customer_id=?').get(req.query.site||'',req.user.cid)) return res.json([]);
-  const rows=db.prepare('SELECT type,cam,text,plate,ts FROM alerts WHERE site_id=? ORDER BY ts DESC LIMIT 50').all(req.query.site||'');
-  res.json(rows);
+  const after=Number(req.query.after)||0;
+  const rows=db.prepare(`SELECT a.id,a.site_id AS site,a.type,CAST(a.cam AS INTEGER) AS cam,a.ts,c.name
+    FROM alerts a JOIN sites s ON s.id=a.site_id LEFT JOIN cams c ON c.site_id=a.site_id AND c.idx=CAST(a.cam AS INTEGER)
+    WHERE s.customer_id=? AND a.id>? ORDER BY a.id DESC LIMIT 100`).all(req.user.cid,after);
+  res.json({now:Date.now(),alerts:rows});
+});
+app.get('/api/alerts/:id/photo',auth,(req,res)=>{
+  const id=Number(req.params.id)|0;
+  const row=db.prepare('SELECT 1 FROM alerts a JOIN sites s ON s.id=a.site_id WHERE a.id=? AND s.customer_id=?').get(id,req.user.cid);
+  const file=path.join(SHOTS,id+'.jpg');
+  if(!row || !fs.existsSync(file)) return res.sendStatus(404);
+  res.set('Cache-Control','private, max-age=86400').sendFile(file);
 });
 
 const liveSig=(p,e)=>mac('live:'+p+':'+e);
