@@ -433,6 +433,78 @@ function jpegIn(data){                      // plain JPEG, or the NVR's "Pack" .
 }
 const words=v=>String(v||'').replace(/=\?[^?]+\?([BQ])\?([^?]*)\?=/gi,(m,k,x)=>k.toUpperCase()==='B'
   ? Buffer.from(x,'base64').toString('utf8') : x.replace(/_/g,' '));
+/* ---------------- human filter for motion alarms ----------------
+   A motion alarm's photo is checked on this server (YOLOX-tiny, installed earlier under ai/);
+   only photos with a person become alerts. If the check itself cannot run, the alarm is still
+   delivered, labelled Motion, so that a broken filter never hides an intruder. */
+const { spawn } = require('child_process');
+const AI_PY=process.env.AI_PY||path.join(__dirname,'ai/bin/python');
+const AI_MODEL=process.env.AI_MODEL||path.join(__dirname,'ai/yolox_tiny.onnx');
+const AI_MIN=Number(process.env.AI_MIN||0.4);
+const AI_CODE=`
+import sys,base64,cv2,numpy as np
+cv2.setNumThreads(1)
+net=cv2.dnn.readNet(sys.argv[1])
+grid,stride=[],[]
+for s in (8,16,32):
+    n=416//s
+    x,y=np.meshgrid(np.arange(n),np.arange(n))
+    grid.append(np.stack((x,y),2).reshape(-1,2))
+    stride.append(np.full((n*n,1),s))
+grid,stride=np.concatenate(grid),np.concatenate(stride)
+def person(img):
+    r=min(416/img.shape[0],416/img.shape[1])
+    small=cv2.resize(img,(int(img.shape[1]*r),int(img.shape[0]*r)))
+    pad=np.full((416,416,3),114,np.uint8)
+    pad[:small.shape[0],:small.shape[1]]=small
+    net.setInput(cv2.dnn.blobFromImage(pad))
+    out=net.forward()[0]
+    scores=out[:,4:5]*out[:,5:]
+    best=scores.argmax(1)==0
+    return float(scores[best,0].max()) if best.any() else 0.0
+print('ready',flush=True)
+for line in sys.stdin:
+    n,data=line.split()
+    try:
+        img=cv2.imdecode(np.frombuffer(base64.b64decode(data),np.uint8),1)
+        print(n,person(img),flush=True)
+    except Exception:
+        print(n,-1,flush=True)
+`;
+let ai=null, aiSeq=0; const aiWait=new Map();
+function aiStart(){
+  if(ai || !fs.existsSync(AI_MODEL)) return ai;
+  const child=spawn(AI_PY,['-c',AI_CODE,AI_MODEL],{stdio:['pipe','pipe','pipe']});
+  let out='', err='';
+  const gone=why=>{ if(ai!==child) return; ai=null; console.error('[filter] stopped:',why,err.slice(-300));
+    for(const done of aiWait.values()) done(null); aiWait.clear(); };
+  child.on('error',e=>gone(e.message)); child.on('exit',c=>gone('exit '+c)); child.stdin.on('error',()=>{});
+  child.stderr.on('data',d=>{ err=(err+d).slice(-600); });
+  child.stdout.on('data',d=>{ out+=d; let i; while((i=out.indexOf('\n'))>=0){
+    const [n,v]=out.slice(0,i).trim().split(' '); out=out.slice(i+1);
+    if(n==='ready'){ console.log('[filter] human filter ready'); continue; }
+    const done=aiWait.get(Number(n)); if(done){ aiWait.delete(Number(n)); done(Number(v)<0?null:Number(v)); }
+  } });
+  return ai=child;
+}
+/* score 0..1 that there is a person; null when it could not be checked */
+function personScore(pic){
+  return new Promise(res=>{
+    if(!aiStart() || aiWait.size>=40) return res(null);
+    const n=++aiSeq;
+    const timer=setTimeout(()=>{ aiWait.delete(n); res(null); if(ai) ai.kill(); },30000);
+    aiWait.set(n,v=>{ clearTimeout(timer); res(v); });
+    ai.stdin.write(n+' '+pic.toString('base64')+'\n');
+  });
+}
+aiStart();
+/* the last few rejected photos are kept so that a missed person can be checked */
+function keepRejected(pic){
+  const dir=path.join(SHOTS,'filtered'); fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,Date.now()+'.jpg'),pic);
+  for(const f of fs.readdirSync(dir).sort().slice(0,-30)) fs.rmSync(path.join(dir,f),{force:true});
+}
+
 function storeMail(site,raw){
   db.prepare('UPDATE nvrmail SET seen=? WHERE site_id=?').run(Date.now(),site);
   const parts=mimeParts(raw); if(!parts.length) return;
@@ -443,14 +515,24 @@ function storeMail(site,raw){
   if(hour>=200) return console.log('[mail] '+site+': hourly limit reached');
   const type=/VEHICLE|PARKING|PLATE|RETROGRADE/.test(ev[0])?'vehicle':/MOTION/.test(ev[0])?'motion':'person';
   let pic=null; for(const p of parts){ pic=jpegIn(p.data); if(pic) break; }
+  const channel=Number(ch[1]), at=Date.now();
+  if(type!=='motion' || !pic) return saveAlarm(site,type,channel,ev[0],pic,at);
+  personScore(pic).then(score=>{
+    if(score===null) return saveAlarm(site,'motion',channel,ev[0],pic,at);
+    if(score>=AI_MIN) return saveAlarm(site,'person',channel,ev[0],pic,at);
+    keepRejected(pic);
+    console.log(`[filter] ${site}: channel ${channel} motion without a person (${score.toFixed(2)}), not sent`);
+  }).catch(e=>console.error('[filter]',e.message));
+}
+function saveAlarm(site,type,channel,event,pic,at){
   const id=db.prepare('INSERT INTO alerts(site_id,type,cam,text,ts) VALUES(?,?,?,?,?)')
-    .run(site,type,String(Number(ch[1])),ev[0].slice(0,60),Date.now()).lastInsertRowid;
+    .run(site,type,String(channel),event.slice(0,60),at).lastInsertRowid;
   if(pic){ fs.mkdirSync(SHOTS,{recursive:true}); fs.writeFileSync(path.join(SHOTS,id+'.jpg'),pic); }
   for(const o of db.prepare('SELECT id FROM alerts WHERE site_id=? ORDER BY id DESC LIMIT -1 OFFSET 1000').all(site)){
     db.prepare('DELETE FROM alerts WHERE id=?').run(o.id); fs.rmSync(path.join(SHOTS,o.id+'.jpg'),{force:true});
   }
-  notify(site,Number(id),type,Number(ch[1])).catch(e=>console.error('[push]',e.message));
-  console.log(`[mail] ${site}: ${ev[0]} channel ${Number(ch[1])}${pic?' with photo':''}`);
+  notify(site,Number(id),type,channel).catch(e=>console.error('[push]',e.message));
+  console.log(`[mail] ${site}: ${event} channel ${channel}, ${type} alert${pic?' with photo':''}`);
 }
 const mailServer=net.createServer(sock=>{
   let buf='', data=null, site=null, auth=0, lines=0;
