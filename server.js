@@ -516,6 +516,7 @@ function storeMail(site,raw){
   const type=/VEHICLE|PARKING|PLATE|RETROGRADE/.test(ev[0])?'vehicle':/MOTION/.test(ev[0])?'motion':'person';
   let pic=null; for(const p of parts){ pic=jpegIn(p.data); if(pic) break; }
   const channel=Number(ch[1]), at=Date.now();
+  console.log('[nvr] '+words(parts[0].head.subject).replace(/\s+/g,' ').slice(0,200));   // carries the NVR's own event time
   if(type!=='motion' || !pic) return saveAlarm(site,type,channel,ev[0],pic,at);
   personScore(pic).then(score=>{
     if(score===null) return saveAlarm(site,'motion',channel,ev[0],pic,at);
