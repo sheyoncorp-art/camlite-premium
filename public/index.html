@@ -204,7 +204,7 @@ async function doLogin(){
   catch(e){ toast(e.message||'Login failed'); }
   b.textContent='Log in';
 }
-function logout(){ keep.set(null); TOKEN=null; endAlerts(); stopAll(); dropPictures(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
+function logout(){ const pt=pushToken(); if(pt&&TOKEN) fetch('/api/push/remove',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+TOKEN},body:JSON.stringify({token:pt})}).catch(()=>{}); keep.set(null); TOKEN=null; endAlerts(); stopAll(); dropPictures(); closeSites(); $('#single').classList.add('hide'); $('#main').classList.add('hide'); $('#login').classList.remove('hide'); }
 
 /* account sheet */
 function openSites(){
@@ -272,7 +272,14 @@ async function loadAlerts(){
   }catch(e){}
   loading=false;
 }
-function startAlerts(){ endAlerts(); loadAlerts(); poll=setInterval(loadAlerts,5000); }
+function startAlerts(){ endAlerts(); loadAlerts(); poll=setInterval(loadAlerts,5000); registerPush(); }
+/* the Android app hands over its notification address; try again while it is still being fetched */
+const pushToken=()=>{ try{ return (window.CamliteApp&&CamliteApp.pushToken&&CamliteApp.pushToken())||''; }catch(e){ return ''; } };
+function registerPush(n=0){
+  if(!TOKEN || !window.CamliteApp || !CamliteApp.pushToken) return;
+  const t=pushToken();
+  if(t) api('POST','/push',{token:t}).catch(()=>{}); else if(n<10) setTimeout(()=>registerPush(n+1),3000);
+}
 function endAlerts(){ asession++; clearInterval(poll); poll=null; ALERTS=[]; lastId=0; loading=false; W=null; ringOff(); $('#siren').classList.add('hide'); photos.forEach(p=>p.then(u=>u&&URL.revokeObjectURL(u))); photos.clear(); }
 
 /* siren: made on the phone, rings only while the app is open */

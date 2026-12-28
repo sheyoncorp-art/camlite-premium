@@ -340,6 +340,56 @@ app.get('/api/alerts/:id/photo',auth,(req,res)=>{
   res.set('Cache-Control','private, max-age=86400').sendFile(file);
 });
 
+/* ---------------- phone notifications (Firebase Cloud Messaging) ----------------
+   Off until fcm-key.json (a Firebase service-account key) is put beside this file. */
+db.exec('CREATE TABLE IF NOT EXISTS push(token TEXT PRIMARY KEY, customer_id INTEGER, k TEXT, ts INTEGER)');
+const FCM_KEY=path.join(__dirname,'fcm-key.json');
+let fcmAuth=null, fcmUntil=0; const lastPush=new Map();
+async function fcmToken(key){
+  if(fcmAuth && Date.now()<fcmUntil) return fcmAuth;
+  const now=Math.floor(Date.now()/1000);
+  const body=b64u(JSON.stringify({alg:'RS256',typ:'JWT'}))+'.'+b64u(JSON.stringify({iss:key.client_email,
+    scope:'https://www.googleapis.com/auth/firebase.messaging',aud:'https://oauth2.googleapis.com/token',iat:now,exp:now+3600}));
+  const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(10000),
+    body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion:body+'.'+crypto.sign('RSA-SHA256',Buffer.from(body),key.private_key).toString('base64url')})});
+  const j=await r.json(); if(!j.access_token) throw new Error('Google sign-in failed: '+(j.error_description||j.error||r.status));
+  fcmAuth=j.access_token; fcmUntil=Date.now()+50*60000; return fcmAuth;
+}
+async function notify(site,alertId,type,cam){
+  let key; try{ key=JSON.parse(fs.readFileSync(FCM_KEY,'utf8')); }catch(e){ return; }
+  const s=db.prepare('SELECT s.name,s.customer_id,c.pass FROM sites s JOIN customers c ON c.id=s.customer_id WHERE s.id=?').get(site);
+  if(!s) return;
+  const gap=site+':'+cam; if(Date.now()-(lastPush.get(gap)||0)<30000) return; lastPush.set(gap,Date.now());
+  const phones=db.prepare('SELECT token FROM push WHERE customer_id=? AND k=?').all(s.customer_id,mac(s.pass).slice(0,16));
+  if(!phones.length) return;
+  const camName=(db.prepare('SELECT name FROM cams WHERE site_id=? AND idx=?').get(site,cam)||{}).name||('Camera '+cam);
+  const what=type==='vehicle'?'Vehicle':type==='motion'?'Motion':'Person';
+  const auth=await fcmToken(key);
+  for(const p of phones){
+    const r=await fetch(`https://fcm.googleapis.com/v1/projects/${key.project_id}/messages:send`,{method:'POST',signal:AbortSignal.timeout(10000),
+      headers:{Authorization:'Bearer '+auth,'Content-Type':'application/json'},
+      body:JSON.stringify({message:{token:p.token,android:{priority:'HIGH',ttl:'600s'},
+        data:{title:what+' detected',body:camName+' · '+s.name,id:String(alertId)}}})});
+    if(r.ok) continue;
+    const t=await r.text();
+    if(r.status===404 || /UNREGISTERED/.test(t)) db.prepare('DELETE FROM push WHERE token=?').run(p.token);
+    else console.error('[push]',r.status,t.slice(0,200));
+  }
+}
+app.post('/api/push',auth,(req,res)=>{
+  const token=String((req.body||{}).token||'');
+  if(!/^[A-Za-z0-9_:.\-]{20,400}$/.test(token)) return res.status(400).json({error:'bad token'});
+  const c=db.prepare('SELECT pass FROM customers WHERE id=?').get(req.user.cid);
+  db.prepare('INSERT OR REPLACE INTO push(token,customer_id,k,ts) VALUES(?,?,?,?)').run(token,req.user.cid,mac(c.pass).slice(0,16),Date.now());
+  db.prepare('DELETE FROM push WHERE customer_id=? AND token NOT IN (SELECT token FROM push WHERE customer_id=? ORDER BY ts DESC LIMIT 10)').run(req.user.cid,req.user.cid);
+  res.json({ok:true});
+});
+app.post('/api/push/remove',auth,(req,res)=>{
+  db.prepare('DELETE FROM push WHERE token=? AND customer_id=?').run(String((req.body||{}).token||''),req.user.cid);
+  res.json({ok:true});
+});
+
 /* ---------------- NVR alarm mail ----------------
    The NVR mails each detection (with a photo) to this small receiver. Each site has
    its own secret address; mail for any other address is refused. Nothing is relayed. */
@@ -399,6 +449,7 @@ function storeMail(site,raw){
   for(const o of db.prepare('SELECT id FROM alerts WHERE site_id=? ORDER BY id DESC LIMIT -1 OFFSET 1000').all(site)){
     db.prepare('DELETE FROM alerts WHERE id=?').run(o.id); fs.rmSync(path.join(SHOTS,o.id+'.jpg'),{force:true});
   }
+  notify(site,Number(id),type,Number(ch[1])).catch(e=>console.error('[push]',e.message));
   console.log(`[mail] ${site}: ${ev[0]} channel ${Number(ch[1])}${pic?' with photo':''}`);
 }
 const mailServer=net.createServer(sock=>{
