@@ -234,7 +234,7 @@ const siteOf=a=>DATA.find(s=>s.id===a.site);
 const camName=a=>a.name||('Camera '+a.cam);
 const timeOf=a=>new Date(a.ts).toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).toUpperCase();
 const isNight=a=>{ const h=new Date(a.ts).getHours(); return h>=22||h<6; };
-const what=a=>a.type==='vehicle'?'Vehicle':'Person';
+const what=a=>a.type==='vehicle'?'Vehicle':a.type==='motion'?'Motion':'Person';
 function photo(id){
   if(!photos.has(id)) photos.set(id,fetch('/api/alerts/'+id+'/photo',{headers:{Authorization:'Bearer '+TOKEN}})
     .then(r=>r.ok?r.blob():Promise.reject()).then(b=>URL.createObjectURL(b)).catch(()=>{ photos.delete(id); return null; }));

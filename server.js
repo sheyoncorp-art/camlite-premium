@@ -13,6 +13,8 @@ const Database = require('better-sqlite3');
 const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
+const net = require('net');
+const zlib = require('zlib');
 
 const CFG = {
   PORT:        process.env.PORT        || 8000,
@@ -21,6 +23,7 @@ const CFG = {
   WVP_PASS:    process.env.WVP_PASS    || '',          // set in .env (the WVP console password)
   PUBLIC_HOST: process.env.PUBLIC_HOST || 'cam.sheyoncorp.com',
   JWT_SECRET:  process.env.JWT_SECRET  || 'change-me',
+  MAIL_PORT:   Number(process.env.MAIL_PORT || 2525),
   DOMAIN:      process.env.GB_DOMAIN   || '4401020049', // GB28181 centre code
   CHAN_TYPE:   '132',                                   // channel id type segment
 };
@@ -212,7 +215,8 @@ app.get('/api/admin/customers',admin,(req,res)=>{
   res.json(db.prepare('SELECT id,name,phone FROM customers ORDER BY name COLLATE NOCASE').all().map(c=>({...c,
     sites:db.prepare('SELECT id,name,nvr_id AS nvrId FROM sites WHERE customer_id=?').all(c.id).map(s=>{
       const lines=[]; for(const m of db.prepare('SELECT idx,name FROM cams WHERE site_id=? ORDER BY idx').all(s.id)) lines[m.idx-1]=m.name;
-      return {...s,cameras:Array.from(lines,x=>x||'').join('\n')};
+      return {...s,cameras:Array.from(lines,x=>x||'').join('\n'),mail:mailAddress(s.id),mailPort:CFG.MAIL_PORT,
+        mailSeen:(db.prepare('SELECT seen FROM nvrmail WHERE site_id=?').get(s.id)||{}).seen||0};
     })})));
 });
 function readSite(b){
@@ -259,7 +263,7 @@ app.post('/api/admin/site',admin,(req,res)=>{
   writeSite(old?b.id:'s'+crypto.randomBytes(6).toString('hex'),cid,site);
   res.json({ok:true});
 });
-const dropSite=id=>{ for(const t of ['cams','zones','arm','alerts','watch']) db.prepare(`DELETE FROM ${t} WHERE site_id=?`).run(id); db.prepare('DELETE FROM sites WHERE id=?').run(id); };
+const dropSite=id=>{ for(const t of ['cams','zones','arm','alerts','watch','nvrmail']) db.prepare(`DELETE FROM ${t} WHERE site_id=?`).run(id); db.prepare('DELETE FROM sites WHERE id=?').run(id); };
 app.post('/api/admin/delete',admin,(req,res)=>{
   const {customerId,siteId}=req.body||{};
   db.transaction(()=>{
@@ -335,6 +339,115 @@ app.get('/api/alerts/:id/photo',auth,(req,res)=>{
   if(!row || !fs.existsSync(file)) return res.sendStatus(404);
   res.set('Cache-Control','private, max-age=86400').sendFile(file);
 });
+
+/* ---------------- NVR alarm mail ----------------
+   The NVR mails each detection (with a photo) to this small receiver. Each site has
+   its own secret address; mail for any other address is refused. Nothing is relayed. */
+db.exec('CREATE TABLE IF NOT EXISTS nvrmail(site_id TEXT PRIMARY KEY, box TEXT UNIQUE, seen INTEGER)');
+const MAIL_DOMAIN='camlite.test', MAIL_MAX=3*1024*1024;
+function mailAddress(site){
+  let r=db.prepare('SELECT box FROM nvrmail WHERE site_id=?').get(site);
+  if(!r){ r={box:'a'+crypto.randomBytes(8).toString('hex')};
+    db.prepare('INSERT INTO nvrmail(site_id,box) VALUES(?,?)').run(site,r.box); }
+  return r.box+'@'+MAIL_DOMAIN;
+}
+function mimeParts(raw,depth=0){            // raw: latin1 string
+  const cut=raw.search(/\r?\n\r?\n/); if(cut<0) return [];
+  const head={};
+  for(const l of raw.slice(0,cut).replace(/\r?\n[ \t]+/g,' ').split(/\r?\n/)){
+    const i=l.indexOf(':'); if(i>0) head[l.slice(0,i).toLowerCase()]=l.slice(i+1).trim();
+  }
+  const body=raw.slice(cut).replace(/^\r?\n\r?\n/,'');
+  const b=/boundary="?([^";]+)"?/i.exec(head['content-type']||'');
+  if(b && depth<3) return [{head,data:Buffer.alloc(0)}].concat(
+    body.split('--'+b[1]).slice(1).filter(x=>!x.startsWith('--')).flatMap(x=>mimeParts(x.replace(/^\r?\n/,''),depth+1)));
+  const enc=String(head['content-transfer-encoding']||'').toLowerCase();
+  const data=enc==='base64' ? Buffer.from(body,'base64')
+    : enc==='quoted-printable' ? Buffer.from(body.replace(/=\r?\n/g,'').replace(/=([0-9A-F]{2})/gi,(m,h)=>String.fromCharCode(parseInt(h,16))),'latin1')
+    : Buffer.from(body,'latin1');
+  return [{head,data}];
+}
+const isJpeg=b=>b.length>3 && b[0]===0xff && b[1]===0xd8;
+function jpegIn(data){                      // plain JPEG, or the NVR's "Pack" .tar.gz
+  if(isJpeg(data)) return data;
+  if(data[0]!==0x1f || data[1]!==0x8b) return null;
+  let t; try{ t=zlib.gunzipSync(data,{maxOutputLength:8*1024*1024}); }catch(e){ return null; }
+  if(isJpeg(t)) return t;
+  for(let o=0;o+512<=t.length;){
+    const size=parseInt(t.toString('latin1',o+124,o+136).replace(/[^0-7]/g,''),8)||0;
+    const file=t.subarray(o+512,o+512+size);
+    if(isJpeg(file)) return file;
+    o+=512+Math.ceil(size/512)*512;
+  }
+  return null;
+}
+const words=v=>String(v||'').replace(/=\?[^?]+\?([BQ])\?([^?]*)\?=/gi,(m,k,x)=>k.toUpperCase()==='B'
+  ? Buffer.from(x,'base64').toString('utf8') : x.replace(/_/g,' '));
+function storeMail(site,raw){
+  db.prepare('UPDATE nvrmail SET seen=? WHERE site_id=?').run(Date.now(),site);
+  const parts=mimeParts(raw); if(!parts.length) return;
+  const text=words(parts[0].head.subject)+'\n'+parts.filter(p=>/^text\/plain/i.test(p.head['content-type']||'')).map(p=>p.data.toString('utf8')).join('\n');
+  const ev=/EVENT_[A-Z_]+/.exec(text), ch=/CH_?(\d{1,2})(?!\d)/.exec(text);
+  if(!ev || !ch) return console.log('[mail] '+site+': mail without an alarm (test mail)');
+  const hour=db.prepare('SELECT count(*) c FROM alerts WHERE site_id=? AND ts>?').get(site,Date.now()-3600000).c;
+  if(hour>=200) return console.log('[mail] '+site+': hourly limit reached');
+  const type=/VEHICLE|PARKING|PLATE|RETROGRADE/.test(ev[0])?'vehicle':/MOTION/.test(ev[0])?'motion':'person';
+  let pic=null; for(const p of parts){ pic=jpegIn(p.data); if(pic) break; }
+  const id=db.prepare('INSERT INTO alerts(site_id,type,cam,text,ts) VALUES(?,?,?,?,?)')
+    .run(site,type,String(Number(ch[1])),ev[0].slice(0,60),Date.now()).lastInsertRowid;
+  if(pic){ fs.mkdirSync(SHOTS,{recursive:true}); fs.writeFileSync(path.join(SHOTS,id+'.jpg'),pic); }
+  for(const o of db.prepare('SELECT id FROM alerts WHERE site_id=? ORDER BY id DESC LIMIT -1 OFFSET 1000').all(site)){
+    db.prepare('DELETE FROM alerts WHERE id=?').run(o.id); fs.rmSync(path.join(SHOTS,o.id+'.jpg'),{force:true});
+  }
+  console.log(`[mail] ${site}: ${ev[0]} channel ${Number(ch[1])}${pic?' with photo':''}`);
+}
+const mailServer=net.createServer(sock=>{
+  let buf='', data=null, site=null, auth=0, lines=0;
+  const say=t=>{ if(sock.writable) sock.write(t+'\r\n'); };
+  sock.setEncoding('latin1'); sock.setTimeout(30000,()=>sock.destroy()); sock.on('error',()=>{});
+  const life=setTimeout(()=>sock.destroy(),120000); sock.on('close',()=>clearTimeout(life));
+  function command(line){
+    if(auth){ auth--; return say(auth?'334 UGFzc3dvcmQ6':'235 OK'); }   // login is accepted; the address is the secret
+    const cmd=line.toUpperCase();
+    if(++lines>60) return sock.destroy();
+    if(cmd.startsWith('EHLO')){ say('250-camlite'); say('250-AUTH LOGIN PLAIN'); say('250 SIZE '+MAIL_MAX); }
+    else if(cmd.startsWith('HELO')) say('250 camlite');
+    else if(cmd.startsWith('AUTH LOGIN')){ const has=line.trim().split(/\s+/).length>2; auth=has?1:2; say(has?'334 UGFzc3dvcmQ6':'334 VXNlcm5hbWU6'); }
+    else if(cmd.startsWith('AUTH PLAIN')){ if(line.trim().split(/\s+/).length>2) say('235 OK'); else { auth=1; say('334 '); } }
+    else if(cmd.startsWith('MAIL FROM')){ site=null; say('250 OK'); }
+    else if(cmd.startsWith('RCPT TO')){
+      const m=/<?\s*([a-z0-9]+)@([a-z0-9.-]+)/i.exec(line.slice(8));
+      const row=m && m[2].toLowerCase()===MAIL_DOMAIN && db.prepare('SELECT site_id FROM nvrmail WHERE box=?').get(m[1].toLowerCase());
+      if(row){ site=row.site_id; say('250 OK'); } else say('550 not accepted here');
+    }
+    else if(cmd==='DATA'){ if(site){ data=''; say('354 send'); } else say('503 no recipient'); }
+    else if(cmd.startsWith('QUIT')){ say('221 bye'); sock.end(); }
+    else if(cmd.startsWith('RSET')||cmd.startsWith('NOOP')) say('250 OK');
+    else say('502 not supported');
+  }
+  sock.on('data',chunk=>{
+    buf+=chunk;
+    for(;;){
+      if(data!==null){
+        const all=data+buf, from=Math.max(0,data.length-4);
+        let end=all.indexOf('\r\n.\r\n',from);
+        if(end<0){ if(all.length>MAIL_MAX) return sock.destroy(); data=all; buf=''; return; }
+        const msg=all.slice(0,end).replace(/\r\n\.\./g,'\r\n.'); buf=all.slice(end+5); data=null;
+        say('250 OK');
+        try{ storeMail(site,msg); }catch(e){ console.error('[mail]',e.message); }
+        continue;
+      }
+      const i=buf.indexOf('\n');
+      if(i<0){ if(buf.length>8192) sock.destroy(); return; }
+      const line=buf.slice(0,i).replace(/\r$/,''); buf=buf.slice(i+1);
+      command(line);
+    }
+  });
+  say('220 camlite ESMTP');
+});
+mailServer.maxConnections=20;
+mailServer.on('error',e=>console.error('[mail] receiver not started:',e.message));
+mailServer.listen(CFG.MAIL_PORT,'0.0.0.0',()=>console.log('[mail] NVR alarm receiver on port '+CFG.MAIL_PORT));
 
 const liveSig=(p,e)=>mac('live:'+p+':'+e);
 app.get('/api/_live',(req,res)=>{

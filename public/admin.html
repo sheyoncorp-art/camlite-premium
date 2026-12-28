@@ -42,7 +42,7 @@ function render(){
   $('#list').innerHTML=DATA.filter(c=>(c.name+' '+c.phone).toLowerCase().includes(q)).map(c=>`<details data-id="${c.id}" ${open.has(String(c.id))?'open':''}>
    <summary>${esc(c.name)} <small>· ${esc(c.phone)} · ${c.sites.length} site(s)</small></summary>
    <form data-kind="cust" data-id="${c.id}">${custFields(c)}<div class="bar"><button>Save customer</button><span class="sp"></span><button type="button" class="del" data-del="c:${c.id}">Delete customer</button></div></form>
-   ${c.sites.map(s=>`<form class="site" data-kind="site" data-id="${s.id}">${siteFields(s)}<div class="bar"><button>Save site</button><span class="sp"></span><button type="button" class="del" data-del="s:${s.id}">Delete site</button></div></form>`).join('')}
+   ${c.sites.map(s=>`<form class="site" data-kind="site" data-id="${s.id}">${siteFields(s)}<div class="hint">NVR alert email: receiver <b style="user-select:all">${esc(s.mail)}</b> · server ${esc(location.hostname)} or its IP · port ${s.mailPort} · SSL off<br>${s.mailSeen?'Last mail '+esc(new Date(s.mailSeen).toLocaleString('en-IN')):'No mail received yet'}</div><div class="bar"><button>Save site</button><span class="sp"></span><button type="button" class="del" data-del="s:${s.id}">Delete site</button></div></form>`).join('')}
    <div class="bar"><button type="button" class="sec" data-addsite="${c.id}">+ Site</button></div></details>`).join('')||'<div class="hint">No customers.</div>';
 }
 async function load(){ DATA=await api('customers'); show(true); render(); }
